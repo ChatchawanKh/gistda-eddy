@@ -33,7 +33,8 @@ export function buildDatePresets(anchorDate) {
   return [
     {
       key: "2d",
-      label: "2 วันล่าสุด (ค่าเริ่มต้น)",
+      // ป้าย "ค่าเริ่มต้น" แสดงแยกใน DateRangePickerModern (เทียบกับ DEFAULT_PRESET_KEY)
+      label: "2 วันล่าสุด",
       range: { from: daysBefore(today, 1).toISOString(), to },
     },
     {

@@ -19,6 +19,7 @@ import {
   EXPANDED_WIDTH,
   COLLAPSED_WIDTH,
   MOBILE_TOPBAR_HEIGHT,
+  ALL_STATIONS_ID,
 } from "./Dashboard.constants";
 
 // หน้าที่ใช้ ?station= ร่วมกัน — สลับไปมาผ่าน sidebar แล้วสถานีที่เลือกตามไปด้วย
@@ -77,19 +78,28 @@ export default function DashboardLayout() {
     if (STATION_PAGES.includes(pathname)) {
       const station = searchParams.get("station") || "";
       const last = lastSelectionRef.current;
-      const ds =
-        pathname === "/dashboard"
-          ? searchParams.get("ds") || ""
-          : station === last.station
-            ? last.ds
-            : "";
-      lastSelectionRef.current = { station, ds };
+      // หน้าแจ้งเตือนไม่มี "ทุกสถานี" (ไม่มี ?station= = ทุกสถานี) — ถ้าออกมาโดยยังไม่ได้
+      // เลือกสถานีใด ให้คง "ทุกสถานี" + ds เดิมของ Dashboard ไว้ ไม่งั้นกลับไปจะเด้งเป็นสถานีแรก
+      const keepAllStations =
+        pathname !== "/dashboard" && !station && last.station === ALL_STATIONS_ID;
+      if (!keepAllStations) {
+        const ds =
+          pathname === "/dashboard"
+            ? searchParams.get("ds") || ""
+            : station === last.station
+              ? last.ds
+              : "";
+        lastSelectionRef.current = { station, ds };
+      }
     }
 
     const next = new URLSearchParams();
     if (STATION_PAGES.includes(path)) {
       const { station, ds } = lastSelectionRef.current;
-      if (station) next.set("station", station);
+      // "ทุกสถานี" มีเฉพาะหน้า Dashboard — หน้าแจ้งเตือนใช้การไม่ใส่ ?station= แทน
+      const keepStation =
+        station && (station !== ALL_STATIONS_ID || path === "/dashboard");
+      if (keepStation) next.set("station", station);
       if (station && ds && path === "/dashboard") next.set("ds", ds);
     }
     const search = next.toString();

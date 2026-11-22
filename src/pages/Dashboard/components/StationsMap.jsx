@@ -216,6 +216,10 @@ function MapInstanceSetter({ onReady }) {
 export default function StationsMap({
   things,
   selectedStationId,
+  // สถานีในตัวกรองจริง — ปุ่มยืนยันใน popup เป็น "กำลังแสดง" เฉพาะสถานีนี้
+  // (โหมด "ทุกสถานี" หมุดไฮไลต์ตาม selectedStationId แต่ยังกดเลือกสถานีนั้นเป็นตัวกรองได้)
+  // ไม่ส่งมา = ใช้ selectedStationId
+  filterStationId,
   onSelectStation,
   // true = สูงเต็มกล่องแม่ (ขั้นต่ำ BASE_HEIGHT) แทนความสูงคงที่
   fillHeight = false,
@@ -614,9 +618,7 @@ export default function StationsMap({
               key={t["@iot.id"]}
               position={position}
               icon={makeIcon(color, isActive)}
-              eventHandlers={{
-                click: () => onSelectStation(String(t["@iot.id"])),
-              }}
+              // คลิกหมุด = เปิด popup อย่างเดียว — ตัวกรองสถานีเปลี่ยนเมื่อกดยืนยันใน popup
             >
               <Popup className={STATION_POPUP_CLASS} maxWidth={240} minWidth={208}>
                 <StationPopup
@@ -624,6 +626,14 @@ export default function StationsMap({
                   position={position}
                   latest={latest}
                   status={{ color, label: statusLabel }}
+                  isActive={
+                    String(t["@iot.id"]) ===
+                    String(filterStationId ?? selectedStationId)
+                  }
+                  onConfirm={() => {
+                    mapInstance?.closePopup();
+                    onSelectStation(String(t["@iot.id"]));
+                  }}
                 />
               </Popup>
             </Marker>

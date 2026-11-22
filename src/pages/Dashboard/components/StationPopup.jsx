@@ -10,6 +10,8 @@ import UpdateRoundedIcon from "@mui/icons-material/UpdateRounded";
 import PlaceRoundedIcon from "@mui/icons-material/PlaceRounded";
 import TerrainRoundedIcon from "@mui/icons-material/TerrainRounded";
 import NorthEastRoundedIcon from "@mui/icons-material/NorthEastRounded";
+import ArrowForwardRoundedIcon from "@mui/icons-material/ArrowForwardRounded";
+import CheckRoundedIcon from "@mui/icons-material/CheckRounded";
 
 import { timeAgoLabel } from "../utils/formatters";
 
@@ -79,7 +81,16 @@ function InfoRow({ icon: Icon, label, value }) {
 }
 
 // status = { color, label } — สีเดียวกับหมุด (เขียว/แดง/เทา)
-export default function StationPopup({ thing, position, latest, status }) {
+// onConfirm = กดยืนยันเพื่อเปลี่ยนตัวกรองไปสถานีนี้ (คลิกหมุดเฉย ๆ แค่เปิด popup)
+// isActive = สถานีนี้แสดงผลอยู่แล้ว — ปุ่มเปลี่ยนเป็นสถานะ "กำลังแสดง" กดไม่ได้
+export default function StationPopup({
+  thing,
+  position,
+  latest,
+  status,
+  isActive = false,
+  onConfirm,
+}) {
   const theme = useTheme();
   const locationName = thing.Locations?.[0]?.name;
   const institute = thing.properties?.institute;
@@ -181,6 +192,57 @@ export default function StationPopup({ thing, position, latest, status }) {
         )}
       </Box>
 
+      {/* ปุ่มยืนยัน — เปลี่ยนตัวกรองสถานีของหน้า Dashboard ไปสถานีนี้ */}
+      {onConfirm && (
+        <Box
+          component="button"
+          type="button"
+          onClick={isActive ? undefined : onConfirm}
+          disabled={isActive}
+          sx={{
+            mt: 1,
+            height: 30,
+            flexShrink: 0,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 0.5,
+            borderRadius: "7px",
+            border: isActive
+              ? `1px solid ${alpha(theme.palette.primary.main, 0.25)}`
+              : "1px solid transparent",
+            bgcolor: isActive
+              ? theme.palette.action.hover
+              : theme.palette.primary.main,
+            color: isActive
+              ? theme.palette.primary.main
+              : theme.palette.primary.contrastText,
+            fontFamily: "inherit",
+            fontSize: 11.5,
+            fontWeight: 600,
+            cursor: isActive ? "default" : "pointer",
+            transition: "background-color 120ms ease",
+            "&:hover": isActive ? {} : { bgcolor: theme.palette.primary.dark },
+            "&:focus-visible": {
+              outline: `2px solid ${alpha(theme.palette.primary.main, 0.5)}`,
+              outlineOffset: 1,
+            },
+          }}
+        >
+          {isActive ? (
+            <>
+              <CheckRoundedIcon sx={{ fontSize: 14 }} />
+              กำลังแสดงข้อมูลสถานีนี้
+            </>
+          ) : (
+            <>
+              ดูข้อมูลสถานีนี้
+              <ArrowForwardRoundedIcon sx={{ fontSize: 14 }} />
+            </>
+          )}
+        </Box>
+      )}
+
       {/* ปุ่มนำทาง — && เพิ่ม specificity ให้ชนะ .leaflet-container a { color } ของ Leaflet */}
       <Box
         component="a"
@@ -189,7 +251,7 @@ export default function StationPopup({ thing, position, latest, status }) {
         rel="noopener noreferrer"
         sx={{
           "&&": {
-            mt: 1,
+            mt: onConfirm ? 0.75 : 1,
             height: 28,
             flexShrink: 0,
             display: "flex",

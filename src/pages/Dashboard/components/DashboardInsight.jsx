@@ -6,7 +6,7 @@ import Typography from "@mui/material/Typography";
 import Chip from "@mui/material/Chip";
 import Alert from "@mui/material/Alert";
 import Fade from "@mui/material/Fade";
-import Autocomplete from "@mui/material/Autocomplete";
+import Autocomplete, { createFilterOptions } from "@mui/material/Autocomplete";
 import TextField from "@mui/material/TextField";
 import Button from "@mui/material/Button";
 import ButtonBase from "@mui/material/ButtonBase";
@@ -62,7 +62,61 @@ import {
   displayTempUnit,
 } from "../utils/units";
 import Loading from "./Loading";
-import { MOBILE_TOPBAR_HEIGHT } from "../Dashboard.constants";
+import { MOBILE_TOPBAR_HEIGHT, ALL_STATIONS_ID } from "../Dashboard.constants";
+
+// ตัวเลือก "ทุกสถานี" ในช่องสถานี — ช่องค้นหาตัวแปรจะแสดงตัวแปรของทุกสถานี
+const ALL_STATIONS_OPTION = { "@iot.id": ALL_STATIONS_ID, name: "ทุกสถานี" };
+
+// ชื่อตัวแปรในช่องค้นหา: ใช้ Datastream.name ก่อน เพราะ ObservedProperty.name ซ้ำกัน
+// เมื่อสถานีมีเซนเซอร์ชนิดเดียวกันหลายตัว (เช่น Soil Temperature 1/2/3)
+function datastreamLabel(ds) {
+  return ds.name || ds.ObservedProperty?.name || "";
+}
+
+// ชื่อสถานีแบบ pill — ใช้ในช่องค้นหาตัวแปร และหัวข้อตัวแปรหลัก
+// สีชุดเดียวกับป้าย "ค่าเริ่มต้น" ของ DateRangePickerModern (primary.main บน action.hover)
+function StationPill({ name, size = "medium" }) {
+  const { palette } = useTheme();
+  const small = size === "small";
+  return (
+    <Box
+      component="span"
+      sx={{
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 0.5,
+        minWidth: 0,
+        maxWidth: "100%",
+        flexShrink: 0,
+        border: `1px solid ${alpha(palette.primary.main, 0.25)}`,
+        bgcolor: palette.action.hover,
+        color: palette.primary.main,
+        borderRadius: 50,
+        px: small ? 1 : 1.25,
+        py: small ? 0 : 0.25,
+        fontSize: small ? 12 : 12.5,
+        fontWeight: 700,
+        lineHeight: 1.6,
+      }}
+    >
+      <LocationOnRoundedIcon
+        sx={{ fontSize: small ? 13 : 15, color: "inherit !important" }}
+      />
+      <Box
+        component="span"
+        sx={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+      >
+        {name}
+      </Box>
+    </Box>
+  );
+}
+
+// ค้นได้ทั้งชื่อสถานี ชื่อ Datastream และชื่อ ObservedProperty (เช่นพิมพ์ "CH4" หรือ "PPFD")
+const filterDatastreamOptions = createFilterOptions({
+  stringify: (ds) =>
+    [ds.thingName, ds.name, ds.ObservedProperty?.name].filter(Boolean).join(" "),
+});
 
 export default function DashboardInsight({ things, loading, error }) {
   const theme = useTheme();
@@ -77,6 +131,9 @@ export default function DashboardInsight({ things, loading, error }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedStationId = searchParams.get("station") || "";
   const selectedDatastreamId = searchParams.get("ds") || "";
+  // โหมด "ทุกสถานี": ช่องค้นหาตัวแปรแสดงทุกสถานี และสถานีที่แสดงรายละเอียด
+  // คือสถานีของตัวแปรที่เลือกอยู่
+  const isAllStations = selectedStationId === ALL_STATIONS_ID;
   // ขยายแผนที่ไปด้านข้าง (คอลัมน์แผนที่กว้างขึ้น เบียดคอลัมน์สรุปทางซ้าย)
   const [mapExpanded, setMapExpanded] = useState(false);
   // หน่วยอุณหภูมิที่แสดง (ใช้ร่วมกันทั้งหน้า) — สลับด้วยปุ่ม ⇄ บนการ์ดกราฟอุณหภูมิ
@@ -144,16 +201,14 @@ export default function DashboardInsight({ things, loading, error }) {
 
   const handleSelectStation = useCallback(
     (id) => {
-      const currentStation = searchParams.get("station") || "";
       const next = new URLSearchParams(searchParams);
 
       if (id) next.set("station", id);
       else next.delete("station");
 
-      if (id !== currentStation) {
-        next.delete("ds");
-      }
-
+      // ไม่ลบ ds ที่นี่ — effect ด้านล่างตรวจเองว่า ds ยังอยู่ในสถานีใหม่ไหม
+      // (ไม่อยู่ก็เลือกตัวแรกให้) ทำให้สลับระหว่าง "ทุกสถานี" กับสถานีของตัวแปร
+      // ที่ดูอยู่ได้โดยไม่เสียตัวแปรเดิม
       setSearchParams(next, { replace: true });
     },
     [searchParams, setSearchParams],
@@ -173,21 +228,20 @@ export default function DashboardInsight({ things, loading, error }) {
     (ds) => {
       if (!ds) return;
       const next = new URLSearchParams(searchParams);
-      next.set("station", String(ds.thingId));
+      // โหมด "ทุกสถานี" คงตัวกรองไว้ เพื่อเลือกตัวแปรของสถานีอื่นต่อได้ทันที
+      if (searchParams.get("station") !== ALL_STATIONS_ID) {
+        next.set("station", String(ds.thingId));
+      }
       next.set("ds", String(ds["@iot.id"]));
       setSearchParams(next, { replace: true });
     },
     [searchParams, setSearchParams],
   );
 
-  // ผู้ใช้กดล้างสถานีเอง — ไม่ต้อง default กลับไปสถานีแรก (ให้หน้าว่างรอเลือกใหม่)
-  const stationClearedRef = useRef(false);
-
   // ไม่มีสถานีใน URL หรือ id ไม่ตรงกับสถานีใด (เช่นลิงก์เก่า) ให้ใช้สถานีแรก
-  // ยกเว้นผู้ใช้เพิ่งกดล้างสถานีเอง
   useEffect(() => {
     if (things.length === 0) return;
-    if (!selectedStationId && stationClearedRef.current) return;
+    if (selectedStationId === ALL_STATIONS_ID) return;
     const valid = things.some(
       (t) => String(t["@iot.id"]) === String(selectedStationId),
     );
@@ -195,12 +249,15 @@ export default function DashboardInsight({ things, loading, error }) {
   }, [things, selectedStationId, handleSelectStation]);
 
   // เปลี่ยนสถานีแล้วถ้าตัวแปรใน URL ไม่ valid ให้ default ไปตัวแปรแรกของสถานีนั้น
+  // โหมด "ทุกสถานี" ใช้ตัวแปรแรกของสถานีแรกตามลำดับในรายการ (ไม่ปล่อยหน้าว่าง)
+  // — dsList เรียงตามสถานีอยู่แล้ว ถ้าสถานีแรกไม่มีข้อมูลเลยจะได้สถานีถัดไปที่มี
   useEffect(() => {
     if (!selectedStationId) return;
-    const thing = things.find(
-      (t) => String(t["@iot.id"]) === String(selectedStationId),
-    );
-    const dsList = thing?.Datastreams || [];
+    const isAll = selectedStationId === ALL_STATIONS_ID;
+    const dsList = isAll
+      ? things.flatMap((t) => t.Datastreams || [])
+      : things.find((t) => String(t["@iot.id"]) === String(selectedStationId))
+          ?.Datastreams || [];
     const stillValid = dsList.some(
       (d) => String(d["@iot.id"]) === String(selectedDatastreamId),
     );
@@ -215,11 +272,34 @@ export default function DashboardInsight({ things, loading, error }) {
   }, [selectedStationId, things.length]);
 
   const datastreams = flattenDatastreams(things);
-  const queryableDatastreams = datastreams.filter(hasObservationData);
+  // ตัวเลือกของช่องค้นหาตัวแปร — แสดงตามตัวกรองสถานี ("ทุกสถานี" = ทั้งหมด)
+  // เฉพาะตัวแปรที่มีข้อมูล + ตัวแปรที่เลือกอยู่เสมอ (แม้ไม่มีข้อมูล เช่นมาจากลิงก์เก่า
+  // หรือเลือกจากรายการตัวแปรของสถานี) ไม่งั้นช่องค้นหาว่างทั้งที่กราฟแสดงตัวแปรนั้นอยู่
+  // — กรองจาก datastreams ตามลำดับเดิม groupBy ตามสถานีจึงยังต่อเนื่อง
+  const searchableDatastreams = datastreams.filter(
+    (ds) =>
+      (isAllStations || String(ds.thingId) === String(selectedStationId)) &&
+      (hasObservationData(ds) ||
+        String(ds["@iot.id"]) === String(selectedDatastreamId)),
+  );
 
-  const selectedThing = things.find(
+  const selectedSearchOption =
+    searchableDatastreams.find(
+      (ds) => String(ds["@iot.id"]) === String(selectedDatastreamId),
+    ) || null;
+
+  // สถานีที่เลือกในตัวกรอง (โหมด "ทุกสถานี" ไม่มี)
+  const filterThing = things.find(
     (t) => String(t["@iot.id"]) === String(selectedStationId),
   );
+  // สถานีที่แสดงรายละเอียด — โหมด "ทุกสถานี" ใช้สถานีของตัวแปรที่เลือกอยู่
+  const selectedThing = isAllStations
+    ? things.find((t) =>
+        (t.Datastreams || []).some(
+          (ds) => String(ds["@iot.id"]) === String(selectedDatastreamId),
+        ),
+      )
+    : filterThing;
   const stationDatastreams = selectedThing?.Datastreams || [];
   // ช่วงเวลาที่มีข้อมูลของสถานีที่เลือก จาก Datastream.phenomenonTime (FROST คำนวณจาก
   // Observation จริง) — จำกัดวันที่ที่เลือกได้ใน Date Range Picker
@@ -356,22 +436,78 @@ export default function DashboardInsight({ things, loading, error }) {
         size="small"
         sx={{ minWidth: 260, flex: 1, ...filterFieldSx }}
         popupIcon={<KeyboardArrowDownRoundedIcon sx={{ fontSize: 18 }} />}
-        options={queryableDatastreams}
-        getOptionLabel={(ds) =>
-          `${ds.thingName} · ${ds.ObservedProperty?.name || ds.name}`
-        }
-        groupBy={(ds) => ds.thingName}
-        value={
-          queryableDatastreams.find(
-            (ds) => String(ds["@iot.id"]) === String(selectedDatastreamId),
-          ) || null
-        }
+        options={searchableDatastreams}
+        // key ต้องไม่ซ้ำ — ค่า default ของ MUI ใช้ label ซึ่งอาจซ้ำกันได้
+        getOptionKey={(ds) => ds["@iot.id"]}
+        // label (ข้อความใน input) เป็นชื่อตัวแปรอย่างเดียว — ชื่อสถานีแสดงเป็น pill แยก
+        getOptionLabel={datastreamLabel}
+        isOptionEqualToValue={(a, b) => a["@iot.id"] === b["@iot.id"]}
+        filterOptions={filterDatastreamOptions}
+        groupBy={isAllStations ? (ds) => ds.thingName : undefined}
+        // โหมด "ทุกสถานี": แต่ละสถานีเป็น section — หัวข้อชื่อสถานี + เว้นที่ว่าง
+        // และเส้นคั่นระหว่างสถานี (หัวข้อ sticky ระหว่างเลื่อน จึงต้องมีพื้นทึบ)
+        renderGroup={(params) => (
+          <Box
+            component="li"
+            key={params.key}
+            sx={{
+              "&:not(:first-of-type)": {
+                mt: 1,
+                borderTop: `1px solid ${divider}`,
+              },
+            }}
+          >
+            <Box
+              sx={{
+                position: "sticky",
+                top: -8, // ชดเชย padding บนของ listbox ให้หัวข้อชิดขอบตอน sticky
+                zIndex: 1,
+                bgcolor: background.paper,
+                px: 2,
+                pt: 1.5,
+                pb: 0.75,
+                fontSize: 12,
+                fontWeight: 700,
+                letterSpacing: 0.2,
+                color: text.secondary,
+              }}
+            >
+              {params.group}
+            </Box>
+            <Box component="ul" sx={{ p: 0, pb: 0.5 }}>
+              {params.children}
+            </Box>
+          </Box>
+        )}
+        renderOption={(props, ds) => {
+          const { key, ...optionProps } = props;
+          return (
+            <Box
+              component="li"
+              key={key}
+              {...optionProps}
+              sx={{
+                // ย่อหน้าตัวแปรใต้หัวข้อสถานี ให้เห็นว่าอยู่ใน section เดียวกัน
+                pl: isAllStations ? "28px !important" : undefined,
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+              }}
+            >
+              {datastreamLabel(ds)}
+            </Box>
+          );
+        }}
+        value={selectedSearchOption}
         onChange={(_, ds) => handleJumpToDatastream(ds)}
-        disabled={queryableDatastreams.length === 0}
+        disabled={searchableDatastreams.length === 0}
+        noOptionsText="ไม่พบตัวแปร"
         renderInput={(params) => (
           <TextField
             {...params}
-            label="ค้นหาตัวแปร/สาร (ทุกสถานี)"
+            label={
+              isAllStations ? "ค้นหาตัวแปร/สาร (ทุกสถานี)" : "ค้นหาตัวแปร/สาร"
+            }
             placeholder="พิมพ์ชื่อตัวแปรหรือสารที่ต้องการดู"
             // MUI 9: Autocomplete ส่ง props ของ input มาใน params.slotProps.input
             // (ไม่ใช่ InputProps แบบเดิม) — ต้อง merge ที่นี่ ไม่งั้น ref/endAdornment หาย
@@ -379,7 +515,20 @@ export default function DashboardInsight({ things, loading, error }) {
               ...params.slotProps,
               input: {
                 ...params.slotProps.input,
-                startAdornment: <SearchRoundedIcon sx={filterIconSx} />,
+                startAdornment: (
+                  <>
+                    <SearchRoundedIcon sx={filterIconSx} />
+                    {/* โหมด "ทุกสถานี": บอกสถานีของตัวแปรที่เลือกอยู่เป็น pill หน้าข้อความ */}
+                    {isAllStations && selectedSearchOption && (
+                      <Box sx={{ display: "inline-flex", maxWidth: "45%", mr: 0.75 }}>
+                        <StationPill
+                          name={selectedSearchOption.thingName}
+                          size="small"
+                        />
+                      </Box>
+                    )}
+                  </>
+                ),
               },
             }}
           />
@@ -390,13 +539,16 @@ export default function DashboardInsight({ things, loading, error }) {
         size="small"
         sx={{ minWidth: 250, ...filterFieldSx }}
         popupIcon={<KeyboardArrowDownRoundedIcon sx={{ fontSize: 18 }} />}
-        options={things}
+        options={[ALL_STATIONS_OPTION, ...things]}
         getOptionLabel={(t) => t.name || ""}
-        isOptionEqualToValue={(a, b) => a["@iot.id"] === b["@iot.id"]}
-        value={selectedThing || null}
+        isOptionEqualToValue={(a, b) =>
+          String(a["@iot.id"]) === String(b["@iot.id"])
+        }
+        value={isAllStations ? ALL_STATIONS_OPTION : filterThing || null}
+        // กดล้าง = กลับไป "ทุกสถานี" (อยู่ที่ "ทุกสถานี" แล้วไม่ต้องมีปุ่มล้าง)
+        disableClearable={isAllStations}
         onChange={(_, t) => {
-          stationClearedRef.current = !t;
-          handleSelectStation(t ? String(t["@iot.id"]) : "");
+          handleSelectStation(t ? String(t["@iot.id"]) : ALL_STATIONS_ID);
         }}
         disabled={noStations}
         noOptionsText="ไม่พบสถานี"
@@ -481,10 +633,16 @@ export default function DashboardInsight({ things, loading, error }) {
                 noWrap
                 sx={{ fontSize: 13.5, fontWeight: 600, color: text.primary }}
               >
-                {selectedThing?.name || "ยังไม่ได้เลือกสถานี"}
+                {isAllStations
+                  ? ALL_STATIONS_OPTION.name
+                  : selectedThing?.name || "ยังไม่ได้เลือกสถานี"}
               </Typography>
               <Typography noWrap sx={{ fontSize: 12, color: text.secondary }}>
-                {[primaryName, formatRangeLabel(range.from, range.to)]
+                {[
+                  isAllStations ? selectedThing?.name : null,
+                  primaryName,
+                  formatRangeLabel(range.from, range.to),
+                ]
                   .filter(Boolean)
                   .join(" · ")}
               </Typography>
@@ -648,7 +806,11 @@ export default function DashboardInsight({ things, loading, error }) {
           >
             <StationsMap
               things={things}
-              selectedStationId={selectedStationId}
+              // โหมด "ทุกสถานี" ไฮไลต์สถานีของตัวแปรที่เลือกอยู่ (ถ้ามี)
+              selectedStationId={
+                selectedThing ? String(selectedThing["@iot.id"]) : ""
+              }
+              filterStationId={isAllStations ? "" : selectedStationId}
               onSelectStation={handleSelectStation}
               fillHeight
               // ต่ำกว่า lg เป็นคอลัมน์เดียว ขยายด้านข้างไม่มีผล — ให้แผนที่ใช้โหมดขยายความสูงแทน
@@ -681,6 +843,7 @@ export default function DashboardInsight({ things, loading, error }) {
                 <Box
                   sx={{
                     display: "flex",
+                    flexWrap: "wrap",
                     alignItems: "center",
                     gap: 1,
                     mb: 0.25,
@@ -689,15 +852,21 @@ export default function DashboardInsight({ things, loading, error }) {
                   <ShowChartRoundedIcon
                     sx={{ fontSize: 18, color: primary.main }}
                   />
-                  <Typography
-                    sx={{ fontSize: 14, fontWeight: 700, color: primary.main }}
-                  >
-                    {primaryDatastream
-                      ? `${selectedThing.name} · ${primaryName}${
-                          primaryUnit ? ` (${primaryUnit})` : ""
-                        }`
-                      : ""}
-                  </Typography>
+                  {primaryDatastream && (
+                    <>
+                      {/* ชื่อสถานีเป็น pill (พื้น + ขอบ) แยกจากชื่อตัวแปร */}
+                      <StationPill name={selectedThing.name} />
+                      <Typography
+                        sx={{
+                          fontSize: 14,
+                          fontWeight: 700,
+                          color: primary.main,
+                        }}
+                      >
+                        {`${primaryName}${primaryUnit ? ` (${primaryUnit})` : ""}`}
+                      </Typography>
+                    </>
+                  )}
                 </Box>
                 {/* ชื่อสถานี · ตัวแปร อยู่บรรทัดบน ส่วน pill คำแนะนำอยู่บรรทัดถัดไป */}
                 <Box
@@ -879,7 +1048,9 @@ export default function DashboardInsight({ things, loading, error }) {
             <Typography sx={{ fontSize: 13.5, color: text.secondary }}>
               {noStations
                 ? "ยังไม่มีสถานีตรวจวัดในระบบ"
-                : "เลือกสถานีที่ต้องการดูจากช่อง \"สถานี\" ด้านบน"}
+                : isAllStations
+                  ? "เลือกตัวแปรจากช่อง \"ค้นหาตัวแปร/สาร\" ด้านบน หรือคลิกหมุดบนแผนที่แล้วกด \"ดูข้อมูลสถานีนี้\""
+                  : "เลือกสถานีที่ต้องการดูจากช่อง \"สถานี\" ด้านบน"}
             </Typography>
           </Box>
         )}

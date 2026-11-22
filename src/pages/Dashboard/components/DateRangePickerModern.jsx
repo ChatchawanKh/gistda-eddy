@@ -200,7 +200,35 @@ export default function DateRangePickerModern({
                   : { bgcolor: active ? `${primary.main}1a` : `${text.primary}0a` },
               }}
             >
-              {p.label}
+              <Box
+                component="span"
+                sx={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 0.75,
+                  minWidth: 0,
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {p.label}
+                {/* ป้ายเดียวกับบนปุ่ม — ไม่ใส่ในวงเล็บต่อท้าย เพราะคอลัมน์แคบแล้วตัดบรรทัดกลางคำ */}
+                {p.key === DEFAULT_PRESET_KEY && (
+                  <Box
+                    component="span"
+                    sx={{
+                      fontSize: 10.5,
+                      fontWeight: 700,
+                      color: disabled ? text.disabled : primary.main,
+                      bgcolor: theme.palette.action.hover,
+                      px: 0.75,
+                      py: 0.15,
+                      borderRadius: `${theme.custom.radiusSm}px`,
+                    }}
+                  >
+                    ค่าเริ่มต้น
+                  </Box>
+                )}
+              </Box>
               {active && !isMobile && <CheckRoundedIcon sx={{ fontSize: 16 }} />}
             </Box>
           );
