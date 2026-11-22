@@ -76,14 +76,16 @@ Server จะรันที่ `http://localhost:5000` และมี endpoint
 > }
 > ```
 
-## 3) การตั้งค่าโดเมนอีเมล (@gistda.or.th)
+## 3) การตั้งค่าโดเมนอีเมล
+
+นโยบายปัจจุบัน: **รับอีเมลทุกโดเมน** (บัญชีที่สมัครเองเริ่มที่ `is_approved = FALSE` ต้องให้ผู้ดูแลอนุมัติก่อนเข้าใช้)
 
 ในไฟล์ `.env`:
 ```
-ENFORCE_EMAIL_DOMAIN=false   # ระหว่างพัฒนา: ใช้อีเมลอะไรก็ได้
+ENFORCE_EMAIL_DOMAIN=false   # รับทุกโดเมน (ค่าที่ใช้อยู่)
 ALLOWED_EMAIL_DOMAIN=gistda.or.th
 ```
-เมื่อพร้อมขึ้นระบบจริง ให้เปลี่ยนเป็น `ENFORCE_EMAIL_DOMAIN=true` เพื่อบังคับเฉพาะอีเมล `@gistda.or.th`
+ถ้าต้องการกลับไปจำกัดโดเมน ให้ตั้ง `ENFORCE_EMAIL_DOMAIN=true` ระบบจะรับเฉพาะอีเมล `@<ALLOWED_EMAIL_DOMAIN>`
 (ระบบตรวจที่ทั้ง `register` และ `createUser` — ดูไฟล์ `utils/emailDomain.js`)
 สามารถบังคับเพิ่มอีกชั้นในระดับฐานข้อมูลได้ โดยเปิดใช้ constraint ที่คอมเมนต์ไว้ใน `schema.sql`
 

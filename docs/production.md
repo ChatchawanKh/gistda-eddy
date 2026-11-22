@@ -65,8 +65,8 @@ Frontend กับ API อยู่โดเมนเดียวกัน → r
 | `JWT_ACCESS_SECRET` / `JWT_REFRESH_SECRET` | hex สุ่ม 128 ตัว, คนละค่า | sensitive — server ไม่ยอม start ถ้าสั้นกว่า 32 หรือซ้ำกัน |
 | `JWT_ACCESS_EXPIRES_IN` / `JWT_REFRESH_EXPIRES_IN` | `15m` / `7d` | |
 | `REMEMBER_ME_EXPIRES_IN` / `SESSION_EXPIRES_IN` | `30d` / `1d` | |
-| `ENFORCE_EMAIL_DOMAIN` | `false` | ⚠ ตอนนี้ปิดไว้ (ข้อมูล mockup) — ใช้งานจริงควรเป็น `true` |
-| `ALLOWED_EMAIL_DOMAIN` | `gistda.or.th` | |
+| `ENFORCE_EMAIL_DOMAIN` | `false` | เปิดรับอีเมลทุกโดเมน (นโยบายปัจจุบัน) — บัญชีที่สมัครเองต้องรอผู้ดูแลอนุมัติ |
+| `ALLOWED_EMAIL_DOMAIN` | `gistda.or.th` | ใช้เฉพาะเมื่อ `ENFORCE_EMAIL_DOMAIN=true` |
 | `SMTP_*` | ยังไม่ได้ตั้ง | ลิงก์ reset password จะไปอยู่ใน Vercel → Logs แทนการส่งอีเมล |
 
 **แก้ env แล้วต้อง Redeploy ทุกครั้ง** (`VITE_*` ฝังตอน build, ตัวอื่นโหลดตอน function เริ่ม)
@@ -129,7 +129,6 @@ Vercel → project `gistda-eddy` → Logs (กรอง `/api`) — error ตอ
 
 ## สิ่งที่ยังค้าง / ควรทำก่อนใช้งานจริง
 
-- [ ] เปลี่ยน `ENFORCE_EMAIL_DOMAIN=true`
 - [ ] ตั้ง SMTP เพื่อส่งอีเมล reset password จริง
 - [ ] เปลี่ยนรหัสผ่านบัญชี `superadmin@example.com` (รหัสปัจจุบันเคยถูกส่งในแชต)
 - [ ] ล้างข้อมูล mockup ก่อนเปิดให้ผู้ใช้จริง

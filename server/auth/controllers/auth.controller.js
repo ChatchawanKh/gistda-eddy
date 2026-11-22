@@ -183,14 +183,15 @@ export async function refresh(req, res) {
     }
 
     const userResult = await pool.query(
-      `SELECT u.user_id, u.email, u.is_active, r.role_name
+      `SELECT u.user_id, u.email, u.is_active, u.is_approved, r.role_name
        FROM users u JOIN roles r ON r.role_id = u.role_id
        WHERE u.user_id = $1`,
       [decoded.user_id]
     );
 
     const user = userResult.rows[0];
-    if (!user || !user.is_active) {
+    // ตรวจ is_approved ซ้ำกับตอน login — กันกรณีสถานะอนุมัติถูกเปลี่ยนหลังออก refresh token
+    if (!user || !user.is_active || !user.is_approved) {
       return res.status(403).json({ message: 'บัญชีผู้ใช้ไม่พร้อมใช้งาน' });
     }
 

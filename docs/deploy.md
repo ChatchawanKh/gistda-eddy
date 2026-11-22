@@ -37,7 +37,7 @@ Frontend และ API อยู่โดเมนเดียวกัน: `ver
 | `JWT_ACCESS_SECRET` / `JWT_REFRESH_SECRET` | ค่าสุ่มคนละค่า: `node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"` |
 | `JWT_ACCESS_EXPIRES_IN` / `JWT_REFRESH_EXPIRES_IN` | `15m` / `7d` |
 | `REMEMBER_ME_EXPIRES_IN` / `SESSION_EXPIRES_IN` | `30d` / `1d` |
-| `ENFORCE_EMAIL_DOMAIN` / `ALLOWED_EMAIL_DOMAIN` | `true` / `gistda.or.th` |
+| `ENFORCE_EMAIL_DOMAIN` / `ALLOWED_EMAIL_DOMAIN` | `false` / `gistda.or.th` (รับทุกโดเมน — ตั้ง `true` ถ้าต้องการจำกัดโดเมนอีกครั้ง) |
 | `SMTP_HOST` `SMTP_PORT` `SMTP_SECURE` `SMTP_USER` `SMTP_PASS` `SMTP_FROM` | ค่าของผู้ให้บริการอีเมล (เว้นได้ — ลิงก์ reset จะไปอยู่ใน Logs ของ function แทน) |
 
 ตัวแปรที่ไม่ขึ้นต้นด้วย `VITE_` จะไม่ถูกฝังลง frontend จึงเก็บค่าลับได้อย่างปลอดภัย
