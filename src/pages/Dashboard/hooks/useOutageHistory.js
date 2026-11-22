@@ -5,16 +5,17 @@
 // from = null → ดึงทั้งหมด
 import { useState, useEffect } from "react";
 import { frostFetch, frostFetchAll } from "../api/frostClient";
-import { sensorNameOf, latestTimeOf } from "../utils/alertStatus";
+import { sensorNameOf, latestTimeOf, phenomenonEnd } from "../utils/alertStatus";
 
-// phenomenonTime อาจเป็น interval "start/end" — ใช้เวลาสิ้นสุด
+// phenomenonTime อาจเป็น interval "start/end" — ใช้เวลาสิ้นสุด (ตัวเดียวกับหน้าสถานะปัจจุบัน)
 function toMs(phenomenonTime) {
-  return new Date(String(phenomenonTime).split("/").pop()).getTime();
+  return new Date(phenomenonEnd(phenomenonTime)).getTime();
 }
 
+// ข้ามตัวแปรที่ไม่เคยมีข้อมูล (เหมือน buildStationStatus) — ไม่ต้องยิง request เปล่า
 function pickRepresentatives(thing) {
   const map = new Map();
-  (thing?.Datastreams || []).forEach((ds) => {
+  (thing?.Datastreams || []).filter(latestTimeOf).forEach((ds) => {
     const key = sensorNameOf(ds);
     const current = map.get(key);
     // เลือกตัวที่มีข้อมูลล่าสุดใหม่สุดของอุปกรณ์ (ISO UTC เทียบแบบ string ได้)
@@ -52,7 +53,11 @@ export function useOutageHistory(thing, from) {
        fetch lifecycle เดียวกับ useObservationsRange */
     const reps = pickRepresentatives(thing);
     if (!reps.length) {
+      // ต้องรีเซ็ต fetching/error ด้วย — ถ้าสลับมาจากสถานีที่กำลังโหลด request เดิมถูก
+      // ยกเลิก (active = false) จึงไม่มีใครปิด fetching ให้ skeleton ค้างตลอด
       setSensors([]);
+      setFetching(false);
+      setError(null);
       return;
     }
     let active = true;

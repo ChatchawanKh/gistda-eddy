@@ -1,7 +1,7 @@
 // หน้าแจ้งเตือนคุณภาพข้อมูล — 1 การ์ดต่อสถานี (ไม่ใช่ 1 แถวต่อตัวแปร) พร้อมสาเหตุ
 // ที่น่าจะเป็นจากรูปแบบเวลา และแท็บประวัติช่วงที่ขาดข้อมูล
 // คำนวณฝั่ง client ทั้งหมด ดู utils/alertStatus.js
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTheme } from "@mui/material/styles";
 import { useSearchParams } from "react-router-dom";
 
@@ -17,6 +17,7 @@ import Tabs from "@mui/material/Tabs";
 import Tab from "@mui/material/Tab";
 import Collapse from "@mui/material/Collapse";
 import ButtonBase from "@mui/material/ButtonBase";
+import Alert from "@mui/material/Alert";
 
 import ClearRoundedIcon from "@mui/icons-material/ClearRounded";
 import SensorsRoundedIcon from "@mui/icons-material/SensorsRounded";
@@ -414,11 +415,11 @@ function StationCard({ station, expanded, onToggle }) {
   );
 }
 
-export default function AlertsView({ things, loading }) {
+export default function AlertsView({ things, loading, error }) {
   const theme = useTheme();
   const { text, background, divider } = theme.palette;
   const [searchParams, setSearchParams] = useSearchParams();
-  const selectedStationId = searchParams.get("station") || "";
+  const stationParam = searchParams.get("station") || "";
   const tab = searchParams.get("tab") === "history" ? "history" : "current";
   const [expandedIds, setExpandedIds] = useState(() => new Set());
   const [showHealthy, setShowHealthy] = useState(false);
@@ -445,7 +446,58 @@ export default function AlertsView({ things, loading }) {
     [things, now]
   );
 
+  // ?station= ที่ไม่ตรงกับสถานีใด (ลิงก์เก่า, สถานีถูกลบ, "all" ของหน้า Dashboard)
+  // ถือเป็น "ทุกสถานี" — ไม่งั้นผลกรองว่างแล้วหน้าบอกว่า "ข้อมูลทำงานเป็นปกติ" ผิด ๆ
+  const stationValid = allStations.some((s) => s.id === stationParam);
+  const selectedStationId = stationValid ? stationParam : "";
+
+  // ล้างค่าที่ไม่ valid ออกจาก URL ด้วย (รอโหลดเสร็จ และไม่ล้างตอน error — ยังไม่รู้ว่ามีสถานีอะไร)
+  useEffect(() => {
+    if (loading || error || !stationParam || stationValid) return;
+    updateParam("station", "");
+  }, [loading, error, stationParam, stationValid, updateParam]);
+
   if (loading) return <Loading />;
+
+  const header = (
+    <Box sx={{ minWidth: 0, py: 1.5, mb: 2.5 }}>
+      <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 0.5 }}>
+        <Box
+          sx={{
+            width: 36,
+            height: 36,
+            borderRadius: "50%",
+            backgroundColor: "rgba(119, 192, 240, 0.21)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            mr: 1,
+          }}
+        >
+          <NotificationsActiveRoundedIcon sx={{ fontSize: 20, color: text.head }} />
+        </Box>
+        <Typography sx={{ fontSize: 20, fontWeight: 400, color: text.head }}>
+          แจ้งเตือนคุณภาพข้อมูล
+        </Typography>
+      </Box>
+
+      <Typography sx={{ fontSize: 13, color: text.secondary, lineHeight: 1.5 }}>
+        แสดงสถานีที่มีตัวแปรไม่มีข้อมูลใหม่เกิน {STALE_HOURS} ชั่วโมง
+        (ไม่นับตัวแปรที่ยังไม่เคยมีข้อมูล)
+      </Typography>
+    </Box>
+  );
+
+  // โหลดข้อมูลไม่สำเร็จ = ไม่รู้สถานะ — ห้ามแสดงสรุป/"ข้อมูลทำงานเป็นปกติ"
+  // เพราะ things ว่างจะถูกตีความว่าไม่มีสถานีไหนมีปัญหา
+  if (error) {
+    return (
+      <Box sx={{ width: "100%" }}>
+        {header}
+        <Alert severity="error">ตรวจสอบสถานะข้อมูลไม่ได้ — {error}</Alert>
+      </Box>
+    );
+  }
 
   const stations = selectedStationId
     ? allStations.filter((s) => s.id === selectedStationId)
@@ -474,32 +526,7 @@ export default function AlertsView({ things, loading }) {
 
   return (
     <Box sx={{ width: "100%" }}>
-      {/* Header */}
-      <Box sx={{ minWidth: 0, py: 1.5, mb: 2.5 }}>
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 0.5 }}>
-          <Box
-            sx={{
-              width: 36,
-              height: 36,
-              borderRadius: "50%",
-              backgroundColor: "rgba(119, 192, 240, 0.21)",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              mr: 1,
-            }}
-          >
-            <NotificationsActiveRoundedIcon sx={{ fontSize: 20, color: text.head }} />
-          </Box>
-          <Typography sx={{ fontSize: 20, fontWeight: 400, color: text.head }}>
-            แจ้งเตือนคุณภาพข้อมูล
-          </Typography>
-        </Box>
-
-        <Typography sx={{ fontSize: 13, color: text.secondary, lineHeight: 1.5 }}>
-          แสดงสถานีที่มีตัวแปรไม่มีข้อมูลใหม่เกิน {STALE_HOURS} ชั่วโมง
-        </Typography>
-      </Box>
+      {header}
 
       {/* Summary */}
       <Box
@@ -768,7 +795,8 @@ export default function AlertsView({ things, loading }) {
                         {s.name}
                       </Typography>
                       <Typography sx={{ fontSize: 12.5, color: text.secondary }}>
-                        ล่าสุด {formatLastSeen(latest)}
+                        {/* สถานีที่ไม่มีตัวแปรที่เคยมีข้อมูลเลย ไม่มีเวลาล่าสุดให้แสดง */}
+                        {latest ? `ล่าสุด ${formatLastSeen(latest)}` : "ยังไม่มีข้อมูล"}
                       </Typography>
                     </Box>
                   );

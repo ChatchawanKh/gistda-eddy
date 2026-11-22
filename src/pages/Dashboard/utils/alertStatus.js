@@ -17,8 +17,15 @@ export function sensorNameOf(ds) {
   return ds.Sensor?.name || NO_SENSOR;
 }
 
+// phenomenonTime อาจเป็น interval "start/end" — ใช้เวลาสิ้นสุด (= เวลาที่ได้ข้อมูลล่าสุด)
+// ไม่แปลงก่อน new Date("start/end") จะได้ NaN แล้วตัวแปรถูกนับเป็น "ปกติ" ผิด ๆ
+export function phenomenonEnd(phenomenonTime) {
+  if (!phenomenonTime) return null;
+  return String(phenomenonTime).split("/").pop() || null;
+}
+
 export function latestTimeOf(ds) {
-  return ds.Observations?.[0]?.phenomenonTime || null;
+  return phenomenonEnd(ds.Observations?.[0]?.phenomenonTime);
 }
 
 export function formatElapsed(hours) {
@@ -60,8 +67,12 @@ function hoursSince(iso, now) {
 // { id, name, level: "ok" | "warning" | "critical", hours, lastSeen,
 //   staleCount, total, cause: { kind, sensors }, sensors: [{ name, stale, items }] }
 // hours/lastSeen = ข้อมูลล่าสุดของตัวแปรที่ขาด (ตัวที่ใหม่ที่สุดในกลุ่มที่ขาด)
+// ตัวแปรที่ไม่เคยมีข้อมูลเลย (เช่นเซนเซอร์ที่ยังไม่เปิดใช้) ไม่นับ — ไม่งั้นสถานีจะเป็น
+// "ด่วน" ค้างตลอด (hours = Infinity) ตรงกับหน้า Dashboard ที่ซ่อนตัวแปรพวกนี้
+// (hasObservationData) total จึงเป็นจำนวนตัวแปรที่เคยมีข้อมูลเท่านั้น
 export function buildStationStatus(thing, now) {
-  const items = (thing.Datastreams || []).map((ds) => {
+  const tracked = (thing.Datastreams || []).filter((ds) => latestTimeOf(ds));
+  const items = tracked.map((ds) => {
     const t = latestTimeOf(ds);
     const hours = hoursSince(t, now);
     return {
