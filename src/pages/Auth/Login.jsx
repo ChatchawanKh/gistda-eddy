@@ -19,6 +19,15 @@ import VisibilityOffRoundedIcon from "@mui/icons-material/VisibilityOffRounded";
 import { useAuth } from "../../context/auth-context";
 import AuthLayout from "./AuthLayout";
 
+// หัวข้อช่องกรอกที่วางเหนือ input
+const fieldLabelSx = {
+  display: "block",
+  mb: 0.75,
+  fontSize: 14,
+  fontWeight: 600,
+  color: "text.primary",
+};
+
 export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -55,55 +64,74 @@ export default function Login() {
   return (
     <AuthLayout
       title="เข้าสู่ระบบ"
-      subtitle="กรุณาเข้าสู่ระบบด้วยอีเมล @gistda.or.th"
+      subtitle="กรุณาเข้าสู่ระบบด้วยอีเมลและรหัสผ่านของคุณ"
     >
       <Box component="form" onSubmit={handleSubmit}>
         <Stack spacing={2}>
           {infoMessage && <Alert severity="info">{infoMessage}</Alert>}
           {error && <Alert severity="error">{error}</Alert>}
 
-          <TextField
-            label="อีเมล"
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            fullWidth
-            slotProps={{
-              input: {
-                endAdornment: (
-                  <InputAdornment position="sta">@gistda.or.th</InputAdornment>
-                ),
-              },
-            }}
-          />
+          {/* label วางเหนือช่อง (ไม่ใช่ label ลอยของ MUI) — ผูกกับ input ด้วย htmlFor/id
+              รับอีเมลทุกโดเมน — บัญชีที่สมัครเองยังต้องรอผู้ดูแลอนุมัติก่อนเข้าใช้ได้ */}
+          <Box>
+            <Typography
+              component="label"
+              htmlFor="login-email"
+              sx={fieldLabelSx}
+            >
+              อีเมล
+            </Typography>
+            <TextField
+              id="login-email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="name@example.com"
+              autoComplete="email"
+              required
+              fullWidth
+            />
+          </Box>
 
-          <TextField
-            label="รหัสผ่าน"
-            type={showPassword ? "text" : "password"}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            fullWidth
-            slotProps={{
-              input: {
-                endAdornment: (
-                  <InputAdornment position="end">
-                    <IconButton
-                      size="small"
-                      tabIndex={-1}
-                      onClick={() => setShowPassword((v) => !v)}
-                      edge="end"
-                    >
-                      {showPassword ? (
-                        <VisibilityOffRoundedIcon sx={{ fontSize: 18 }} />
-                      ) : (
-                        <VisibilityRoundedIcon sx={{ fontSize: 18 }} />
-                      )}
-                    </IconButton>
-                  </InputAdornment>
-                ),
-              },
-            }}
-          />
+          <Box>
+            <Typography
+              component="label"
+              htmlFor="login-password"
+              sx={fieldLabelSx}
+            >
+              รหัสผ่าน
+            </Typography>
+            <TextField
+              id="login-password"
+              type={showPassword ? "text" : "password"}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="กรอกรหัสผ่าน"
+              autoComplete="current-password"
+              required
+              fullWidth
+              slotProps={{
+                input: {
+                  endAdornment: (
+                    <InputAdornment position="end">
+                      <IconButton
+                        size="small"
+                        tabIndex={-1}
+                        onClick={() => setShowPassword((v) => !v)}
+                        edge="end"
+                      >
+                        {showPassword ? (
+                          <VisibilityOffRoundedIcon sx={{ fontSize: 18 }} />
+                        ) : (
+                          <VisibilityRoundedIcon sx={{ fontSize: 18 }} />
+                        )}
+                      </IconButton>
+                    </InputAdornment>
+                  ),
+                },
+              }}
+            />
+          </Box>
 
           <Box
             sx={{
@@ -122,9 +150,7 @@ export default function Login() {
                   size="small"
                 />
               }
-              label={
-                <Typography variant="body2">จดจำการเข้าสู่ระบบ</Typography>
-              }
+              label={<Typography variant="body2">จดจำการเข้าสู่ระบบ</Typography>}
             />
             <Link component={RouterLink} to="/forgot-password" variant="body2">
               ลืมรหัสผ่าน?

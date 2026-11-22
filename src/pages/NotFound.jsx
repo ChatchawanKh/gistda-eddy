@@ -9,6 +9,7 @@ import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import HomeRoundedIcon from "@mui/icons-material/HomeRounded";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import { DotLottieReact } from "@lottiefiles/dotlottie-react";
+import BrandLogo from "../components/BrandLogo";
 
 // ดาวเทียมจาก lottie.host (52e137f0…/1FZRAwrsiD.lottie) — ปรับสีโทนเขียวเดิมเป็นน้ำเงินของ theme แล้ว
 // ใช้เป็นไฟล์ asset แยก (?url) ไม่รวมเข้า bundle หลัก
@@ -142,10 +143,11 @@ export default function NotFound() {
       sx={{
         minHeight: "100vh",
         position: "relative",
+        // คอลัมน์แบบเดียวกับ AuthLayout: โลโก้ชิดด้านบน / การ์ดกึ่งกลางพื้นที่ที่เหลือ
         display: "flex",
+        flexDirection: "column",
         alignItems: "center",
-        justifyContent: "center",
-        p: { xs: 2, sm: 4 },
+        p: 2,
         overflow: "hidden",
         bgcolor: background.default,
         backgroundImage:
@@ -175,6 +177,19 @@ export default function NotFound() {
         }}
       />
 
+      {/* โลโก้ — ตำแหน่ง/ขนาดเดียวกับหน้า Login */}
+      <BrandLogo sx={{ pt: { xs: 1, sm: 3 }, mb: 2 }} />
+
+      <Box
+        sx={{
+          position: "relative",
+          flex: 1,
+          width: "100%",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
       {/* การ์ดหลัก */}
       <Box
         sx={{
@@ -190,47 +205,11 @@ export default function NotFound() {
           boxShadow: theme.shadows[3],
         }}
       >
-        {/* Logo + ชื่อระบบ (แบบเดียวกับ AuthLayout) */}
-        <Box sx={{ display: "flex", justifyContent: "center" }}>
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
-            <Box
-              sx={{
-                width: 44,
-                height: 44,
-                flexShrink: 0,
-                borderRadius: 50,
-                display: "grid",
-                placeItems: "center",
-                background: `linear-gradient(135deg, ${primary.main} 0%, ${primary.dark} 100%)`,
-                boxShadow: `0 3px 10px ${alpha(primary.main, 0.35)}`,
-              }}
-            >
-              <Typography sx={{ color: primary.contrastText, fontSize: 20 }}>
-                G
-              </Typography>
-            </Box>
-            <Box sx={{ textAlign: "start", minWidth: 0 }}>
-              <Typography
-                sx={{ fontSize: 22, fontWeight: 800, color: text.head, lineHeight: 1.1 }}
-              >
-                GISTDA
-                <Box component="span" sx={{ color: text.secondary }}>
-                  .
-                </Box>
-              </Typography>
-              <Typography sx={{ fontSize: 12, color: text.secondary, lineHeight: 1.35 }}>
-                ระบบรายงานข้อมูลตรวจวัดการแลกเปลี่ยนก๊าซ ไอน้ำ และสภาพอากาศ
-              </Typography>
-            </Box>
-          </Box>
-        </Box>
-
         {/* ดาวเทียม (lottie) บนจานวงกลม */}
         <Box
           aria-hidden
           sx={{
             mx: "auto",
-            mt: 3,
             width: { xs: 180, sm: 210 },
             height: { xs: 180, sm: 210 },
             borderRadius: "50%",
@@ -358,6 +337,7 @@ export default function NotFound() {
         <Typography sx={{ mt: 3.5, fontSize: "0.8rem", color: text.secondary }}>
           Error Code: 404
         </Typography>
+      </Box>
       </Box>
     </Box>
   );

@@ -160,7 +160,7 @@ export default function Register() {
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="name@gistda.or.th"
+              placeholder="name@example.com"
               required
               fullWidth
             />
