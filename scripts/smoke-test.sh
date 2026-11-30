@@ -57,7 +57,8 @@ check "Missing asset = 404 (not SPA)"   404 text/plain       fail "$BASE/assets/
 check "API health + DB"                 200 application/json fail "$BASE/api/health"
 check "Unknown API = 404 JSON"          404 application/json fail "$BASE/api/__smoke__"
 # ไม่มี cookie -> 401 (route ทำงาน, ไม่ crash)
-check "Refresh without cookie = 401"    401 application/json fail -X POST "$BASE/api/auth/refresh"
+# ส่ง body ว่างแบบ browser (Content-Length: 0) — POST ที่ไม่มี body เลย Google front end ตอบ 411 ผ่าน HTTP/1.1
+check "Refresh without cookie = 401"    401 application/json fail -X POST -H "Content-Type: application/json" --data '' "$BASE/api/auth/refresh"
 
 # --- ขอบเขตการปกครอง ---
 # instance ใหม่ต้องดึงข้อมูล GISTDA แล้วสร้างเส้นก่อน (~10–30 วินาที) และ GISTDA อยู่นอกการควบคุมของเรา
