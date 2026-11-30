@@ -12,7 +12,7 @@ Dockerfile
 cloudbuild.yaml
 
 # .env ของเครื่อง dev มีค่าลับ (และ VITE_API_URL ของ localhost) -> ห้ามเข้า image
-# เหลือแค่ .env.production ที่ Cloud Build สร้าง (มีแต่ URL สาธารณะ)
+# เหลือแค่ .env.production (commit ไว้ — มีแต่ URL สาธารณะ)
 .env
 .env.*
 !.env.production

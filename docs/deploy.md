@@ -5,21 +5,19 @@
 
 ```
 PR -> Squash and merge เข้า main -> Cloud Build trigger (cloudbuild.yaml)
-  CheckConfig -> RequirePR -> Env -> Build -> Test(lint) -> Push -> Deploy(candidate, no traffic) -> SmokeTest -> Promote
+  RequirePR -> Build (lint + vite build ใน Dockerfile) -> Push -> Deploy (Cloud Run startup probe)
 ```
 
 | ขั้น | เงื่อนไข | ไม่ผ่านแล้วเกิดอะไร |
 |---|---|---|
-| CheckConfig | substitution `_CONNECTION` `_RUNTIME_SA` `_CLOUDSQL_INSTANCE` ต้องตั้งแล้ว | หยุดทันที |
 | RequirePR | commit ต้องเป็น squash merge ของ PR เข้า `main` (`scripts/require-merged-pr.sh`) | push ตรงเข้า main = ไม่ deploy |
-| Env | สร้าง `.env.production` จาก `VITE_*` (URL สาธารณะเท่านั้น) | — |
-| Build | `docker build` (ใช้ `:builder` รอบก่อนเป็น cache) — รวม `npm run build` | ไม่ push |
-| Test | `npm run lint` ใน image builder | ไม่ push ไม่ deploy |
-| Deploy | revision ใหม่ `--no-traffic --tag=candidate` (ครั้งแรกที่ยังไม่มี service จะรับ traffic ทันที) | ผู้ใช้ยังอยู่ revision เดิม |
-| SmokeTest | `scripts/smoke-test.sh` กับ URL ของ candidate — หน้าเว็บ, SPA fallback, bundle, `/api/health` (รวม DB), 404/401 ของ API | ไม่ promote — ผู้ใช้ยังอยู่ revision เดิม |
-| Promote | traffic 100% -> revision ใหม่ | — |
+| Build | `docker build` — ใน Dockerfile รัน `npm run lint && npm run build` | ไม่ push ไม่ deploy |
+| Push | image `:SHORT_SHA` ขึ้น Artifact Registry | — |
+| Deploy | `gcloud run deploy` + **startup probe** `GET /api/health` (server ขึ้น + ต่อ Cloud SQL ได้) | revision ใหม่ไม่ได้รับ traffic, deploy fail — ผู้ใช้ยังอยู่ revision เดิม (Cloud Run จัดการเอง) |
 
-ทดสอบ smoke test กับเครื่องตัวเองได้: `npm run build` แล้ว `cd server/auth && PORT=8090 STATIC_DIR=../../dist node server.js` และ `bash scripts/smoke-test.sh http://localhost:8090`
+ค่า `VITE_*` ตอน build อยู่ใน `.env.production` (commit ไว้ — มีแต่ URL สาธารณะ)
+ใช้ของที่ GCP มีให้แทนการเขียนเอง: startup probe แทน smoke test/candidate/promote, Cloud Run revisions แทน rollback script,
+Secret Manager แทนไฟล์ค่าลับ, Cloud SQL connection ของ Cloud Run แทนการจัดการ SSL/IP เอง
 
 ## ตั้งค่าครั้งแรก
 
@@ -28,7 +26,7 @@ PR -> Squash and merge เข้า main -> Cloud Build trigger (cloudbuild.yaml
 | รายการ | สถานะ |
 |---|---|
 | API: Cloud Run, Cloud Build, Artifact Registry, Secret Manager, IAM, Cloud SQL Admin | เปิดแล้ว |
-| Artifact Registry `cloud-run-source-deploy` (asia-southeast1) | สร้างแล้ว + cleanup policy: เก็บ 5 image ล่าสุด และ tag `latest`/`builder`, ลบที่เก่ากว่า 7 วัน |
+| Artifact Registry `cloud-run-source-deploy` (asia-southeast1) | สร้างแล้ว + cleanup policy: เก็บ 5 image ล่าสุด, ลบที่เก่ากว่า 7 วัน |
 | SA `gistda-eddy-run` | Cloud SQL Client (project) + Secret Accessor (ราย secret) |
 | SA `cicd-deployer` | Cloud Run Admin, Logs Writer, Cloud Build Read Token Accessor (project) + Artifact Registry Writer (เฉพาะ repo) + Service Account User (เฉพาะ `gistda-eddy-run`) |
 | Secret `EDDY_JWT_ACCESS_SECRET`, `EDDY_JWT_REFRESH_SECRET`, `EDDY_DB_PASSWORD` | สร้างแล้ว |
@@ -87,7 +85,7 @@ gcloud builds triggers create github --name=gistda-eddy-main --region=$REGION \
   --service-account=projects/$PROJECT/serviceAccounts/$BUILD_SA
 ```
 
-ค่าทั้งหมด (`_CONNECTION`, `_RUNTIME_SA`, `_CLOUDSQL_INSTANCE`, `_MEMORY`, `_MAX_INSTANCES`, `_DB_*`, `_FROST_URL`) อยู่ใน `cloudbuild.yaml` — override ใน trigger ได้
+ค่าทั้งหมด (`_CONNECTION`, `_RUNTIME_SA`, `_CLOUDSQL_INSTANCE`, `_MEMORY`, `_MAX_INSTANCES`, `_DB_*`) อยู่ใน `cloudbuild.yaml` — override ใน trigger ได้
 `_CLIENT_ORIGIN` ว่าง = `https://gistda-eddy-<project number>.asia-southeast1.run.app` — ใช้ custom domain เมื่อไรให้ตั้งค่านี้
 
 7) **GitHub** — Settings > General > Pull Requests: เปิด *Allow squash merging* อย่างเดียว (ปิด merge commit / rebase)
@@ -96,7 +94,7 @@ gcloud builds triggers create github --name=gistda-eddy-main --region=$REGION \
 ## งานดูแล
 
 - **Rollback**: `gcloud run services update-traffic gistda-eddy --region=asia-southeast1 --to-revisions=<REVISION เดิม>=100`
-  (Cloud Run > gistda-eddy > Revisions ดูชื่อ revision) — deploy รอบถัดไปจะ promote ตามปกติ
+  (Cloud Run > gistda-eddy > Revisions ดูชื่อ revision) — deploy รอบถัดไปจะย้าย traffic ไป revision ใหม่ตามปกติ
 - **เปลี่ยนค่าลับ**: `gcloud secrets versions add EDDY_<NAME> --data-file=-` แล้ว deploy ใหม่ (ใช้ `:latest` ตอน deploy)
 - **Migration ฐานข้อมูล**: pipeline ไม่รันให้ — รันเองด้วย `SET search_path = eddy;` นำหน้า SQL
 - **Log**: Cloud Run > gistda-eddy > Logs — env ไม่ครบจะเห็น `[Config] ค่า environment ไม่ปลอดภัย` และ revision ไม่ขึ้น
