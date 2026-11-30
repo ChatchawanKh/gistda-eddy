@@ -5,19 +5,20 @@
 
 ```
 PR -> Squash and merge เข้า main -> Cloud Build trigger (cloudbuild.yaml)
-  RequirePR -> Build (lint + vite build ใน Dockerfile) -> Push -> Deploy (candidate, no traffic) -> SmokeTest -> Promote
+  RequirePR -> Env -> Build -> Test -> Push -> Deploy (candidate, no traffic) -> SmokeTest -> Promote
 ```
 
 | ขั้น | เงื่อนไข | ไม่ผ่านแล้วเกิดอะไร |
 |---|---|---|
 | RequirePR | commit ต้องเป็น squash merge ของ PR เข้า `main` (`scripts/require-merged-pr.sh`) | push ตรงเข้า main = ไม่ deploy |
-| Build | `docker build` — ใน Dockerfile รัน `npm run lint && npm run build` | ไม่ push ไม่ deploy |
-| Push | image `:SHORT_SHA` ขึ้น Artifact Registry | — |
+| Env | สร้าง `.env.production` จาก `VITE_*` ใน `cloudbuild.yaml` (URL สาธารณะเท่านั้น) | — |
+| Build | `docker build` (ใช้ `:builder` รอบก่อนเป็น cache) — รวม `npm run build` | ไม่ push |
+| Test | `npm run lint` ใน image builder | ไม่ push ไม่ deploy |
+| Push | image `:SHORT_SHA`, `:latest`, `:builder` ขึ้น Artifact Registry | — |
 | Deploy | revision ใหม่ `--no-traffic --tag=candidate` + **startup probe** `GET /api/health` (server ขึ้น + ต่อ Cloud SQL ได้) — ครั้งแรกที่ยังไม่มี service จะรับ traffic ทันที | probe ไม่ผ่าน = revision ไม่พร้อม, deploy fail — ผู้ใช้ยังอยู่ revision เดิม |
 | SmokeTest | `scripts/smoke-test.sh` กับ URL ของ candidate — หน้าเว็บ, SPA fallback, bundle, asset 404, `/api/health`, 404/401 ของ API, boundary tile (เตือน) | ไม่ promote — ผู้ใช้ยังอยู่ revision เดิม |
 | Promote | traffic 100% -> revision ใหม่ | — |
 
-ค่า `VITE_*` ตอน build อยู่ใน `.env.production` (commit ไว้ — มีแต่ URL สาธารณะ)
 
 ทดสอบ smoke test กับเครื่องตัวเองได้: `npm run build` แล้ว `cd server/auth && PORT=8090 STATIC_DIR=../../dist node server.js` และ `bash scripts/smoke-test.sh http://localhost:8090`
 
@@ -28,7 +29,7 @@ PR -> Squash and merge เข้า main -> Cloud Build trigger (cloudbuild.yaml
 | รายการ | สถานะ |
 |---|---|
 | API: Cloud Run, Cloud Build, Artifact Registry, Secret Manager, IAM, Cloud SQL Admin | เปิดแล้ว |
-| Artifact Registry `cloud-run-source-deploy` (asia-southeast1) | สร้างแล้ว + cleanup policy: เก็บ 5 image ล่าสุด, ลบที่เก่ากว่า 7 วัน |
+| Artifact Registry `cloud-run-source-deploy` (asia-southeast1) | สร้างแล้ว + cleanup policy: เก็บ 5 image ล่าสุด และ tag `latest`/`builder`, ลบที่เก่ากว่า 7 วัน |
 | SA `gistda-eddy-run` | Cloud SQL Client (project) + Secret Accessor (ราย secret) |
 | SA `cicd-deployer` | Cloud Run Admin, Logs Writer, Cloud Build Read Token Accessor (project) + Artifact Registry Writer (เฉพาะ repo) + Service Account User (เฉพาะ `gistda-eddy-run`) |
 | Secret `EDDY_JWT_ACCESS_SECRET`, `EDDY_JWT_REFRESH_SECRET`, `EDDY_DB_PASSWORD` | สร้างแล้ว |

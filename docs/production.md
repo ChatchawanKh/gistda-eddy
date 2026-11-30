@@ -35,7 +35,7 @@ Browser ──HTTPS──► Cloud Run frost-server (asia-southeast1) — ข้
 | เว็บ + API | Cloud Run `gistda-eddy` | 1 vCPU, 2Gi, min 0 / max 2 instance, CPU เฉพาะตอนมี request |
 | ฐานข้อมูล | Cloud SQL `sensor-thing-db` | PostgreSQL 18, db-custom-1-3840 (1 vCPU / 3.75 GB), SSD 100 GB, ZONAL (ไม่มี HA) |
 | Backup | Cloud SQL | ทุกวัน 14:00 UTC, PITR ย้อนหลัง 7 วัน, deletion protection เปิด |
-| Image | Artifact Registry `cloud-run-source-deploy` | เก็บ 5 image ล่าสุด, ลบที่เก่ากว่า 7 วัน |
+| Image | Artifact Registry `cloud-run-source-deploy` | เก็บ 5 image ล่าสุด + tag `latest`/`builder`, ลบที่เก่ากว่า 7 วัน |
 | ค่าลับ | Secret Manager | `EDDY_JWT_ACCESS_SECRET`, `EDDY_JWT_REFRESH_SECRET`, `EDDY_DB_PASSWORD` |
 | CI/CD | Cloud Build trigger `gistda-eddy-main` | ดู [`deploy.md`](deploy.md) |
 | Service account | `gistda-eddy-run` (runtime), `cicd-deployer` (build/deploy) | |
@@ -54,7 +54,7 @@ Browser ──HTTPS──► Cloud Run frost-server (asia-southeast1) — ข้
 | `JWT_ACCESS_SECRET` / `JWT_REFRESH_SECRET` / `DB_PASSWORD` | Secret Manager | |
 | อื่น ๆ (`DB_SSL`, `DB_PORT`, อายุ JWT/cookie, `ENFORCE_EMAIL_DOMAIN`) | ค่า default ในโค้ด | ดู `server/auth/.env.example` — ตั้งเพิ่มใน `cloudbuild.yaml` เมื่อต้องการค่าอื่น |
 | `STATIC_DIR` / `BOUNDARY_CACHE_DIR` | ตั้งใน `Dockerfile` | `PORT` Cloud Run ส่งให้เอง |
-| `VITE_API_URL` / `VITE_FROST_URL` | `/api` / URL ของ FROST | `.env.production` — ฝังลง bundle ตอน build |
+| `VITE_API_URL` / `VITE_FROST_URL` | `/api` / URL ของ FROST | `cloudbuild.yaml` ขั้น Env -> `.env.production` — ฝังลง bundle ตอน build |
 | `SMTP_*` | ยังไม่ได้ตั้ง | ลิงก์ reset password จะไปอยู่ใน Logs แทนการส่งอีเมล |
 
 ## งานดูแลที่พบบ่อย

@@ -1,9 +1,9 @@
 # GISTDA Eddy — หน้าเว็บ (dist/) + Auth API (server/auth) ใน Cloud Run service เดียว (origin เดียวกัน)
-# build โดย cloudbuild.yaml — ค่า VITE_* มาจาก .env.production (URL สาธารณะ, commit ไว้ใน repo)
+# build โดย cloudbuild.yaml — ค่า VITE_* มาจาก .env.production ที่ขั้น Env สร้าง (URL สาธารณะ ไม่มีค่าลับ)
 #
 # ใช้ Debian (slim) ไม่ใช่ alpine: bcrypt เป็น native module ใช้ prebuilt binary ของ glibc ได้เลย
 
-# ---------- builder: dependency ครบ + lint + build หน้าเว็บ ----------
+# ---------- builder: dependency ครบ + build หน้าเว็บ (ขั้น Test ของ cloudbuild รัน lint ใน stage นี้) ----------
 FROM node:24-slim AS builder
 
 WORKDIR /app
@@ -13,8 +13,7 @@ COPY package*.json ./
 RUN npm ci --no-audit --no-fund
 
 COPY . .
-# lint ไม่ผ่าน = build fail -> Cloud Build ไม่ push ไม่ deploy
-RUN npm run lint && npm run build
+RUN npm run build
 
 # ---------- prod-deps: ตัด devDependencies (หน้าเว็บ, eslint, vite ฯลฯ) ออกจาก node_modules ----------
 FROM builder AS prod-deps

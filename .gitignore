@@ -27,7 +27,6 @@ dist-ssr
 .env
 .env.*
 !.env.example
-!/.env.production
 
 # cache ข้อมูลขอบเขตการปกครองจาก GISTDA (admin-boundary)
 .cache

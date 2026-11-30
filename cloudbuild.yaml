@@ -1,5 +1,5 @@
 # CI/CD: push main (จาก Squash and merge PR)
-#   RequirePR -> Build (+lint) -> Push -> Deploy (candidate, no traffic) -> SmokeTest -> Promote
+#   RequirePR -> Env -> Build -> Test -> Push -> Deploy (candidate, no traffic) -> SmokeTest -> Promote
 # หน้าเว็บ + Auth API อยู่ใน Cloud Run service เดียว (ดู Dockerfile) — ตั้งค่าครั้งแรกดู docs/deploy.md
 #
 # ด่านตรวจ revision ใหม่ 2 ชั้น:
@@ -19,6 +19,7 @@ substitutions:
   _DB_SCHEMA: eddy                   # ตารางของ backend (public เป็นของ FROST-Server)
   _DB_USER: postgres
   _CLIENT_ORIGIN: ""                 # ว่าง = URL ของ Cloud Run (https://<service>-<project number>.<region>.run.app)
+  _FROST_URL: https://frost-server-525761453193.asia-southeast1.run.app/FROST-Server/v1.1
   _MEMORY: 2Gi                       # ชั้นขอบเขตการปกครองสร้างเส้นตอน runtime ใช้ ~750 MB + cache ใน /tmp (นับเป็น RAM)
   _MAX_INSTANCES: "2"                # rate limit ของ login เก็บใน memory ต่อ instance -> อย่าตั้งสูง
 
@@ -38,14 +39,45 @@ steps:
       - $REPO_FULL_NAME
       - projects/$PROJECT_ID/locations/${_REGION}/connections/${_CONNECTION}/repositories/${_GH_REPO}
 
-  # lint + vite build อยู่ใน Dockerfile — ไม่ผ่าน = build fail ไม่ push ไม่ deploy
+  # .env.production ให้ Vite (มีแต่ URL สาธารณะ) — ค่าลับห้ามขึ้นต้นด้วย VITE_ และห้ามอยู่ที่นี่
+  - id: Env
+    name: bash
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        env | grep -E '^VITE_[A-Z0-9_]+=.' | sort > .env.production
+        echo "VITE vars:"; cut -d= -f1 .env.production
+    env:
+      - VITE_API_URL=/api
+      - VITE_FROST_URL=${_FROST_URL}
+
+  # เครื่อง build ใหม่ทุกครั้ง -> ดึง stage builder รอบก่อน (tag :builder) มาเป็น cache ของ npm ci
   - id: Build
     name: gcr.io/cloud-builders/docker
-    args: [build, -t, "${_REGION}-docker.pkg.dev/$PROJECT_ID/${_AR_REPO}/${_SERVICE}:$SHORT_SHA", .]
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        IMAGE=${_REGION}-docker.pkg.dev/$PROJECT_ID/${_AR_REPO}/${_SERVICE}
+        docker pull $$IMAGE:builder || true
+        docker build --target builder --cache-from $$IMAGE:builder -t $$IMAGE:builder .
+        docker build --cache-from $$IMAGE:builder -t $$IMAGE:$SHORT_SHA -t $$IMAGE:latest .
+
+  # ESLint ใน image stage builder (มี node_modules + source ครบ) — ไม่ผ่าน = ไม่ push ไม่ deploy
+  # เพิ่ม test ที่นี่เมื่อมี เช่น && npx vitest run
+  - id: Test
+    name: gcr.io/cloud-builders/docker
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        docker run --rm ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_AR_REPO}/${_SERVICE}:builder \
+          sh -c "npm run lint"
 
   - id: Push
     name: gcr.io/cloud-builders/docker
-    args: [push, "${_REGION}-docker.pkg.dev/$PROJECT_ID/${_AR_REPO}/${_SERVICE}:$SHORT_SHA"]
+    args: [push, --all-tags, "${_REGION}-docker.pkg.dev/$PROJECT_ID/${_AR_REPO}/${_SERVICE}"]
 
   # ค่าที่ไม่ระบุใช้ค่า default ของ Cloud Run (cpu 1, concurrency 80, timeout 300s, min-instances 0,
   # คิด CPU เฉพาะตอนมี request) และของโค้ด (อายุ JWT, โดเมนอีเมล ฯลฯ — ดู server/auth/.env.example)
@@ -107,4 +139,4 @@ steps:
     entrypoint: gcloud
     args: [run, services, update-traffic, "${_SERVICE}", "--region=${_REGION}", --to-latest, --quiet]
 
-timeout: 1800s   # e2-standard-2 ไม่มี layer cache — build ทุกครั้งเริ่มจากศูนย์
+timeout: 1800s   # e2-standard-2 + build ครั้งแรกที่ยังไม่มี :builder cache ใช้เวลานานกว่า
