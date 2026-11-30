@@ -108,4 +108,5 @@ gcloud builds triggers create github --name=gistda-eddy-main --region=$REGION \
   instance ใหม่ตอบ tile แรกช้า ~10–30 วินาที — ลดเหลือ 512Mi–1Gi ได้เมื่อ `admin-boundary` รองรับ index ที่สร้างตอน build
   (แบบ `scripts/build-boundary-index.mjs` ของ gistda-gidea/air-quality-web)
 - **Rate limit** นับใน memory ต่อ instance -> `_MAX_INSTANCES` ตั้งต่ำไว้ (2)
-- `package-lock.json` ต้องอ้าง `admin-boundary` แบบ `git+https://` (Cloud Build ไม่มี SSH key) — ถ้า `npm install` เปลี่ยนกลับเป็น `git+ssh://` ให้แก้ก่อน commit
+- `admin-boundary` ติดตั้งจาก GitHub — lockfile เขียน `git+ssh://` ตามปกติของ npm ไม่ต้องแก้: npm โหลด repo public เป็น tarball ผ่าน HTTPS
+  และ `Dockerfile` ตั้ง git ให้ใช้ HTTPS แทน SSH เผื่อกรณีต้อง clone (เครื่อง build ไม่มี SSH key)

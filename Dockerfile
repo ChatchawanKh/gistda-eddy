@@ -8,9 +8,11 @@ FROM node:24-slim AS builder
 
 WORKDIR /app
 
-# admin-boundary ติดตั้งจาก GitHub -> npm ต้องใช้ git
+# admin-boundary ติดตั้งจาก GitHub: npm โหลดเป็น tarball ผ่าน HTTPS อยู่แล้ว (แม้ lockfile เขียน git+ssh)
+# git + insteadOf เป็นทางสำรองเผื่อ npm ต้อง clone — เครื่อง build ไม่มี SSH key จึงให้ใช้ HTTPS แทน
 RUN apt-get update \
     && apt-get install -y --no-install-recommends git ca-certificates \
+    && git config --global url."https://github.com/".insteadOf "ssh://git@github.com/" \
     && rm -rf /var/lib/apt/lists/*
 
 COPY package*.json ./
