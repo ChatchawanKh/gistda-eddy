@@ -93,6 +93,12 @@ pgAdmin ต่อ `34.15.167.211` (IP เครื่องต้องอยู
 Cloud Run > `gistda-eddy` > Logs — env ไม่ครบจะเห็น `[Config] ค่า environment ไม่ปลอดภัย` และ revision ไม่ขึ้น
 ลิงก์ reset password (ตอนยังไม่ตั้ง SMTP) ค้นคำว่า `reset` ใน Logs
 
+### ตรวจช่องโหว่
+- dependency ที่อยู่ใน image: `npm audit --omit=dev` (ณ 2026-11-30: 0 รายการ)
+- base image: `trivy image --severity HIGH,CRITICAL gcr.io/distroless/nodejs24-debian13:nonroot`
+  (ณ 2026-11-30: 2 รายการใน libssl ส่วน QUIC ซึ่งแอปไม่ใช้ — ยังไม่มี fix จาก Debian)
+- runtime เป็น distroless (ไม่มี shell/npm) — debug ด้วย Logs ไม่ใช่การเข้าไปใน container
+
 ## ข้อจำกัด
 
 - **ขอบเขตการปกครองบนแผนที่**: instance ใหม่ต้องดึงข้อมูล GISTDA (~150 MB) แล้วสร้างเส้นก่อนตอบ tile แรก (~10–30 วินาที, ~750 MB) จึงต้องใช้ 2Gi

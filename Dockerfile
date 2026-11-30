@@ -1,7 +1,9 @@
 # GISTDA Eddy — หน้าเว็บ (dist/) + Auth API (server/auth) ใน Cloud Run service เดียว (origin เดียวกัน)
 # build โดย cloudbuild.yaml — ค่า VITE_* มาจาก .env.production ที่ขั้น Env สร้าง (URL สาธารณะ ไม่มีค่าลับ)
 #
-# ใช้ Debian (slim) ไม่ใช่ alpine: bcrypt เป็น native module ใช้ prebuilt binary ของ glibc ได้เลย
+# ใช้ Debian (glibc) ไม่ใช่ alpine: bcrypt เป็น native module ใช้ prebuilt binary ของ glibc ได้เลย
+# runtime เป็น distroless: มีแค่ Node ไม่มี shell/npm/โปรแกรมของ OS -> ช่องโหว่ high/critical
+#   node:24-slim 45 รายการ -> distroless 2 รายการ (QUIC ของ OpenSSL ซึ่งแอปไม่ใช้) — สแกนด้วย Trivy 2026-11-30
 
 # ---------- builder: dependency ครบ + build หน้าเว็บ (ขั้น Test ของ cloudbuild รัน lint ใน stage นี้) ----------
 FROM node:24-slim AS builder
@@ -20,7 +22,8 @@ FROM builder AS prod-deps
 RUN npm prune --omit=dev --no-audit --no-fund
 
 # ---------- runtime ----------
-FROM node:24-slim
+# :nonroot = รันด้วย uid 65532 (ไม่ใช่ root) · ENTRYPOINT ของ image คือ node อยู่แล้ว
+FROM gcr.io/distroless/nodejs24-debian13:nonroot
 
 WORKDIR /app
 
@@ -35,6 +38,5 @@ COPY --from=prod-deps /app/node_modules ./node_modules
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/server/auth ./server/auth
 
-USER node
-
-CMD ["node", "server/auth/server.js"]
+# ENTRYPOINT = /nodejs/bin/node -> CMD ใส่แค่ไฟล์ที่จะรัน
+CMD ["server/auth/server.js"]
