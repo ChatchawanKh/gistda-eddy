@@ -11,7 +11,8 @@
 --   4) audit_logs     : (เสริม) บันทึกการกระทำที่สำคัญด้าน user management เพื่อ traceability
 -- =========================================================
 
-CREATE EXTENSION IF NOT EXISTS pgcrypto; -- สำหรับ gen_random_uuid()
+-- gen_random_uuid() มีในตัวตั้งแต่ PostgreSQL 13 — ไม่ต้องใช้ extension pgcrypto
+-- ถ้าใช้ schema แยก (DB_SCHEMA) ให้รันไฟล์นี้หลัง `SET search_path = <schema>;`
 
 -- ---------------------------------------------------------
 -- 1) ตาราง roles

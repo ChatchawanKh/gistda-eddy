@@ -1,7 +1,7 @@
 // server/auth/server.js
-// จุดเริ่มต้นของ Auth API server (แยกรันจาก Vite dev server ของฝั่ง React)
-// รัน: node server/auth/server.js  (หรือกำหนด script "server" ใน package.json)
-// ตอน deploy บน Vercel จะไม่ใช้ไฟล์นี้ แต่ใช้ api/index.js ที่ import app ตัวเดียวกัน
+// จุดเริ่มต้นของ server
+//   dev       : npm run server (port 5000 แยกจาก Vite) — อ่านค่าจาก server/auth/.env
+//   Cloud Run : CMD ใน Dockerfile (PORT=8080, STATIC_DIR=dist -> เสิร์ฟหน้าเว็บด้วย)
 import app from './app.js';
 
 const PORT = process.env.PORT || 5000;

@@ -21,9 +21,9 @@ export default defineConfig([
     },
   },
 
-  // ----- Backend: server/auth/ + api/ (Vercel Function) (Node.js, ESM) -----
+  // ----- Backend: server/auth/ (Node.js, ESM) -----
   {
-    files: ['server/**/*.js', 'api/**/*.js'],
+    files: ['server/**/*.js'],
     extends: [js.configs.recommended],
     languageOptions: {
       globals: globals.node,   // เพิ่ม process, __dirname, module, Buffer ฯลฯ

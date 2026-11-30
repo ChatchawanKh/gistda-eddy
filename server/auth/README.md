@@ -24,9 +24,12 @@ server/auth/
 │   ├── password.js              # bcrypt hash/compare + CLI สร้าง hash
 │   └── emailDomain.js           # ตรวจโดเมนอีเมล @gistda.or.th
 ├── .env.example
-├── package.json
-└── server.js               # entry point (Express app)
+├── package.json            # scripts เท่านั้น — dependency อยู่ที่ package.json ของ root
+├── app.js                  # สร้าง Express app (API + หน้าเว็บ dist/ เมื่อตั้ง STATIC_DIR)
+└── server.js               # entry point (listen) — dev และ Cloud Run
 ```
+
+Deploy: Cloud Run ผ่าน Cloud Build — ดู [`docs/deploy.md`](../../docs/deploy.md)
 
 > หมายเหตุ: โค้ดฝั่ง backend นี้เขียนเป็น **ES Module** (`import`/`export`) — `package.json` มี `"type": "module"` กำกับไว้แล้ว
 > ไฟล์ `.js` ทุกไฟล์ในโฟลเดอร์นี้จึงต้องใช้ `import ... from '...'` เท่านั้น (ห้ามผสม `require`)
@@ -48,11 +51,10 @@ server/auth/
 ## 2) ติดตั้งและตั้งค่า Backend
 
 ```bash
-cd server/auth
-npm install
-cp .env.example .env
+npm install                    # ที่ root ของโปรเจกต์ (dependency ของ backend อยู่ใน package.json ของ root)
+cp server/auth/.env.example server/auth/.env
 # แก้ค่าต่าง ๆ ใน .env ให้ตรงกับเครื่องของคุณ (DB_USER, DB_PASSWORD, JWT secret ฯลฯ)
-npm run dev
+npm run dev:all                # frontend (Vite :5173) + backend (:5000) พร้อมกัน
 ```
 
 Server จะรันที่ `http://localhost:5000` และมี endpoint ทดสอบสถานะที่ `GET /api/health`
@@ -66,15 +68,6 @@ Server จะรันที่ `http://localhost:5000` และมี endpoint
 
 > 🚦 **Rate limit:** endpoint สาธารณะ (`login`, `register`, `forgot-password`, `reset-password`) ถูกจำกัดจำนวนครั้ง
 > (ดู `middleware/rateLimit.js`) ถ้ารันหลัง reverse proxy ให้ตั้ง `TRUST_PROXY=1` ใน `.env` เพื่อให้นับตาม IP จริงของผู้ใช้
-
-> 💡 แนะนำให้เพิ่ม script ที่ root `package.json` ของโปรเจกต์ Vite เพื่อรัน frontend + backend พร้อมกันด้วย `concurrently`:
-> ```json
-> "scripts": {
->   "dev": "vite",
->   "server": "node server/auth/server.js",
->   "dev:all": "concurrently \"npm run dev\" \"npm run server\""
-> }
-> ```
 
 ## 3) การตั้งค่าโดเมนอีเมล
 
@@ -106,7 +99,7 @@ ALLOWED_EMAIL_DOMAIN=gistda.or.th
 
 ## 5) การไหลของ Token (JWT)
 
-> อธิบายละเอียดพร้อมแผนภาพ: [`JWT_LOGIN_FLOW.md`](./JWT_LOGIN_FLOW.md) · เวอร์ชันหน้าเว็บ [`JWT_LOGIN_FLOW.html`](./JWT_LOGIN_FLOW.html)
+> อธิบายละเอียดพร้อมแผนภาพ: [`JWT_LOGIN_FLOW.md`](./JWT_LOGIN_FLOW.md)
 
 - **Access token**: อายุสั้น (default 15 นาที) ส่งกลับใน response body → เก็บใน memory/React state ฝั่ง frontend แนบไปกับทุก request ผ่าน `Authorization: Bearer <token>`
 - **Refresh token**: อายุยาว (default 7 วัน) เก็บใน **httpOnly cookie** (ป้องกัน XSS) และเก็บ hash (SHA-256) ไว้ใน DB เพื่อให้ revoke ได้จริงตอน logout

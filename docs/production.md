@@ -1,135 +1,115 @@
 # Production — GISTDA Eddy
 
-สถานะระบบที่รันจริง, เครื่องมือที่ใช้, การตั้งค่า และวิธีดูแล
-(วิธีตั้งระบบใหม่ตั้งแต่ศูนย์ ดู [`deploy.md`](deploy.md))
+สถานะระบบที่รันจริง, การตั้งค่า และวิธีดูแล (วิธีตั้งระบบใหม่ / CI/CD ดู [`deploy.md`](deploy.md))
 
-> ห้ามใส่ค่าลับ (รหัสผ่าน, connection string, JWT secret) ลงในไฟล์นี้หรือไฟล์ใดที่ commit ขึ้น Git
+> ห้ามใส่ค่าลับ (รหัสผ่าน, JWT secret) ลงในไฟล์นี้หรือไฟล์ใดที่ commit ขึ้น Git — ค่าลับอยู่ใน Secret Manager เท่านั้น
 
 ## ภาพรวม
 
 | | |
 |---|---|
-| URL | https://gistda-eddy.vercel.app |
-| API | https://gistda-eddy.vercel.app/api/* (health: `/api/health`) |
-| โดเมนเดิม | `gistda-fluxsuite.vercel.app` → redirect 308 มาที่โดเมนใหม่ |
-| Source | GitHub `ChatchawanKh/gistda-eddy` (เดิม `gistda-fluxsuite` — URL เดิม GitHub redirect ให้), branch `main` |
-| ค่าใช้จ่าย | 0 บาท — ใช้แผนฟรีทั้งหมด |
+| URL | https://gistda-eddy-525761453193.asia-southeast1.run.app (health: `/api/health`) |
+| GCP project | `sensorthing-by-pattrawuth` (SensorThing - By Pattrawuth, number 525761453193) |
+| Source | GitHub `ChatchawanKh/gistda-eddy` branch `main` — deploy อัตโนมัติเมื่อ Squash and merge PR |
 
 ```
-Browser ──HTTPS──► Vercel (gistda-eddy.vercel.app, region sin1)
-                    ├─ /*        → static React build (dist/)  + SPA fallback → index.html
-                    └─ /api/*    → Vercel Function api/index.js → Express app (server/auth/app.js)
-                                       │  pg (SSL verify-full, pooled)
-                                       ▼
-                                   Neon PostgreSQL 17 (aws-ap-southeast-1)
+Browser ──HTTPS──► Cloud Run gistda-eddy (asia-southeast1)
+                    ├─ /*      → หน้าเว็บ React (dist/) + SPA fallback
+                    └─ /api/*  → Express (server/auth) — auth, users, boundary tiles
+                                   │ unix socket (/cloudsql/…)
+                                   ▼
+                               Cloud SQL sensor-thing-db (asia-southeast3, กรุงเทพฯ)
+                                 database sensorthings_db
+                                   ├─ schema eddy   : ผู้ใช้/สิทธิ์ของเว็บนี้
+                                   └─ schema public : FROST-Server (ห้ามแตะ)
 
-Browser ──HTTPS──► FROST-Server (VITE_FROST_URL — ข้อมูลสถานี/observation, ไม่ผ่าน API นี้)
+Browser ──HTTPS──► Cloud Run frost-server (asia-southeast1) — ข้อมูลสถานี/observation (VITE_FROST_URL)
 ```
 
-Frontend กับ API อยู่โดเมนเดียวกัน → refresh token cookie (`HttpOnly; Secure; SameSite=Strict`) ใช้ได้โดยไม่ต้องตั้ง CORS ข้ามโดเมน
+หน้าเว็บกับ API อยู่ origin เดียวกัน -> refresh token cookie (`HttpOnly; Secure; SameSite=Strict`) ใช้ได้โดยไม่ต้องตั้ง CORS ข้ามโดเมน
 
-## เครื่องมือ / บริการ
+## ทรัพยากร
 
-| หน้าที่ | บริการ | แผน | รายละเอียด |
-|---|---|---|---|
-| Hosting frontend + API | **Vercel** | Hobby (ฟรี) | project `gistda-eddy`, team `ohohoats-projects`, function region `sin1` (Singapore) |
-| ฐานข้อมูล | **Neon** | Free | project `gistda-eddy` (id `lucky-band-85744439`), branch `production`, database `gistda_eddy`, role `gistda_eddy_owner`, PostgreSQL 17 |
-| Source / CI | **GitHub** | — | push `main` → Vercel build + deploy production อัตโนมัติ |
-| CLI (ใช้ตอนดูแล) | `vercel` CLI, `neonctl` | — | รันผ่าน `npx vercel@latest …` / `npx neonctl@latest …` |
-
-## ไฟล์ config ใน repo
-
-| ไฟล์ | หน้าที่ |
-|---|---|
-| `vercel.json` | `regions: ["sin1"]`, rewrite `/api/(.*)` → function `/api`, rewrite อื่นทั้งหมด → `/index.html` (React Router); function `maxDuration: 60` + แนบไฟล์ฟอนต์ Kanit ของ `admin-boundary` |
-| `server/auth/utils/boundaryTiles.js` | tile ขอบเขตการปกครอง `/api/boundary-tiles/*` + ฟอนต์ป้าย `/api/boundary-fonts/*` (package `admin-boundary`) — ใช้ทั้ง Vite dev และ Express |
-| `api/index.js` | entry ของ Vercel Function — `export default` Express app |
-| `server/auth/app.js` | สร้าง Express app (ใช้ร่วมกันทั้ง dev และ prod) |
-| `server/auth/server.js` | ใช้เฉพาะตอน dev (`app.listen` port 5000) — prod ไม่ใช้ |
-| `server/auth/db/pool.js` | ใช้ `DATABASE_URL` ถ้ามี (prod) ไม่งั้นใช้ `DB_*` (dev); `DB_SSL=true` เปิด SSL |
-| `package.json` (root) | ต้องมี dependency ของ API (`express`, `pg`, `nodemailer`, `bcrypt`, …) เพราะ Vercel ติดตั้งจาก root เท่านั้น |
-
-## Environment Variables (Vercel → Settings → Environment Variables)
-
-ตั้งไว้ทั้ง **Production** และ **Preview** — ค่าจริงดูได้ใน Vercel เท่านั้น
-
-| ตัวแปร | ค่า / รูปแบบ | หมายเหตุ |
+| หน้าที่ | ทรัพยากร | ค่า |
 |---|---|---|
-| `VITE_API_URL` | `/api` | ฝังลง bundle ตอน build |
-| `VITE_FROST_URL` | URL ของ FROST-Server | ฝังลง bundle ตอน build |
-| `DATABASE_URL` | `postgresql://gistda_eddy_owner:…@ep-jolly-hat-ao1cvxi6-pooler…/gistda_eddy?sslmode=verify-full&channel_binding=require` | sensitive — ใช้ host แบบ `-pooler` |
-| `DB_SSL` | `true` | |
-| `NODE_ENV` | `production` | ทำให้ cookie เป็น `Secure` |
+| เว็บ + API | Cloud Run `gistda-eddy` | 1 vCPU, 2Gi, min 0 / max 2 instance, CPU เฉพาะตอนมี request |
+| ฐานข้อมูล | Cloud SQL `sensor-thing-db` | PostgreSQL 18, db-custom-1-3840 (1 vCPU / 3.75 GB), SSD 100 GB, ZONAL (ไม่มี HA) |
+| Backup | Cloud SQL | ทุกวัน 14:00 UTC, PITR ย้อนหลัง 7 วัน, deletion protection เปิด |
+| Image | Artifact Registry `cloud-run-source-deploy` | เก็บ 5 image ล่าสุด + tag `latest`/`builder`, ลบที่เก่ากว่า 7 วัน |
+| ค่าลับ | Secret Manager | `EDDY_JWT_ACCESS_SECRET`, `EDDY_JWT_REFRESH_SECRET`, `EDDY_DB_PASSWORD` |
+| CI/CD | Cloud Build trigger `gistda-eddy-main` | ดู [`deploy.md`](deploy.md) |
+| Service account | `gistda-eddy-run` (runtime), `cicd-deployer` (build/deploy) | |
+
+## Environment variables (Cloud Run)
+
+ตั้งโดย `cloudbuild.yaml` ขั้น Deploy ทุกครั้ง — **แก้ที่ `cloudbuild.yaml` แล้ว merge** (แก้ใน Console จะถูกทับรอบ deploy ถัดไป)
+
+| ตัวแปร | ค่า | หมายเหตุ |
+|---|---|---|
+| `NODE_ENV` | `production` (ตั้งใน `Dockerfile`) | cookie เป็น `Secure` |
 | `TRUST_PROXY` | `1` | ให้ rate limit เห็น IP จริงของผู้ใช้ |
-| `CLIENT_ORIGIN` | `https://gistda-eddy.vercel.app` | CORS + ลิงก์ในอีเมล reset password |
-| `JWT_ACCESS_SECRET` / `JWT_REFRESH_SECRET` | hex สุ่ม 128 ตัว, คนละค่า | sensitive — server ไม่ยอม start ถ้าสั้นกว่า 32 หรือซ้ำกัน |
-| `JWT_ACCESS_EXPIRES_IN` / `JWT_REFRESH_EXPIRES_IN` | `15m` / `7d` | |
-| `REMEMBER_ME_EXPIRES_IN` / `SESSION_EXPIRES_IN` | `30d` / `1d` | |
-| `ENFORCE_EMAIL_DOMAIN` | `false` | เปิดรับอีเมลทุกโดเมน (นโยบายปัจจุบัน) — บัญชีที่สมัครเองต้องรอผู้ดูแลอนุมัติ |
-| `ALLOWED_EMAIL_DOMAIN` | `gistda.or.th` | ใช้เฉพาะเมื่อ `ENFORCE_EMAIL_DOMAIN=true` |
-| `SMTP_*` | ยังไม่ได้ตั้ง | ลิงก์ reset password จะไปอยู่ใน Vercel → Logs แทนการส่งอีเมล |
-
-**แก้ env แล้วต้อง Redeploy ทุกครั้ง** (`VITE_*` ฝังตอน build, ตัวอื่นโหลดตอน function เริ่ม)
-
-## ฐานข้อมูล (ณ 2026-10-14)
-
-| | |
-|---|---|
-| ขนาด database `gistda_eddy` | ~7.8 MB (ส่วนใหญ่เป็น system catalog ของ PostgreSQL; ข้อมูลจริง < 0.5 MB) |
-| ขนาด branch `production` (logical) | ~30 MB จาก limit 1,024 MB ที่ Neon รายงาน |
-| ข้อมูล | users 5, audit_logs 108, refresh_tokens ~60, roles 2 |
-| Point-in-time restore | ย้อนหลังได้ 6 ชั่วโมง |
-| Schema | `server/auth/db/schema.sql` + `migrations/003_add_is_approved.sql` |
-
-ข้อมูลปัจจุบันเป็น **mockup** (ย้ายมาจาก DB บนเครื่อง dev)
-
-## การ deploy
-
-- **ปกติ:** push ขึ้น `main` → Vercel build และ deploy production เอง (~40 วินาที)
-- **Redeploy โดยไม่แก้โค้ด** (เช่น หลังแก้ env): Vercel → Deployments → ⋯ → Redeploy
-  หรือ `npx vercel@latest redeploy https://gistda-eddy.vercel.app --target production`
-- **ตรวจหลัง deploy:** `/api/health` ต้องได้ `{"status":"ok"}`, เปิด `/login` ตรง ๆ แล้ว refresh ต้องไม่ 404, ลอง login
+| `CLIENT_ORIGIN` | URL ของ Cloud Run | CORS + ลิงก์ในอีเมล reset password |
+| `DB_HOST` | `/cloudsql/sensorthing-by-pattrawuth:asia-southeast3:sensor-thing-db` | unix socket |
+| `DB_USER` / `DB_NAME` / `DB_SCHEMA` | `postgres` / `sensorthings_db` / `eddy` | |
+| `JWT_ACCESS_SECRET` / `JWT_REFRESH_SECRET` / `DB_PASSWORD` | Secret Manager | |
+| อื่น ๆ (`DB_SSL`, `DB_PORT`, อายุ JWT/cookie, `ENFORCE_EMAIL_DOMAIN`) | ค่า default ในโค้ด | ดู `server/auth/.env.example` — ตั้งเพิ่มใน `cloudbuild.yaml` เมื่อต้องการค่าอื่น |
+| `STATIC_DIR` / `BOUNDARY_CACHE_DIR` | ตั้งใน `Dockerfile` | `PORT` Cloud Run ส่งให้เอง |
+| `VITE_API_URL` / `VITE_FROST_URL` | `/api` / URL ของ FROST | `cloudbuild.yaml` ขั้น Env -> `.env.production` — ฝังลง bundle ตอน build |
+| `SMTP_*` | ยังไม่ได้ตั้ง | ลิงก์ reset password จะไปอยู่ใน Logs แทนการส่งอีเมล |
 
 ## งานดูแลที่พบบ่อย
 
-### เปลี่ยนรหัสผ่านฐานข้อมูล
-1. Neon Console → project `gistda-eddy` → Branches → `production` → Roles → `gistda_eddy_owner` → Reset password
-2. คัดลอก connection string แบบ **Pooled** แล้วเปลี่ยน `sslmode=require` เป็น `sslmode=verify-full`
-3. แก้ `DATABASE_URL` ใน Vercel (Production + Preview) → Redeploy
-   ช่วงระหว่างข้อ 1–3 API จะ error เพราะรหัสเดิมใช้ไม่ได้ทันที
+### Deploy ใหม่โดยไม่แก้โค้ด (เช่น หลังเปลี่ยนค่าลับ)
+Cloud Build > Triggers > `gistda-eddy-main` > **Run** (branch `main`) — secret ใช้ `:latest` จึงได้ค่าใหม่ใน revision ใหม่
+
+### Rollback
+`gcloud run services update-traffic gistda-eddy --region=asia-southeast1 --to-revisions=<REVISION เดิม>=100`
+
+### เปลี่ยนรหัสผ่านฐานข้อมูล (`postgres`)
+1. Cloud SQL > `sensor-thing-db` > Users > `postgres` > Change password
+2. `printf '%s' '<รหัสใหม่>' | gcloud secrets versions add EDDY_DB_PASSWORD --data-file=- --project=sensorthing-by-pattrawuth` แล้ว Run trigger
+3. **FROST-Server ใช้ user เดียวกัน** — แก้ env `persistence_db_password` / `auth_db_password` ของ `frost-server` ด้วย
+4. `.env` บนเครื่อง dev
+
+ระหว่างข้อ 1–3 ทั้งเว็บนี้และ FROST ต่อฐานข้อมูลไม่ได้
 
 ### เปลี่ยน JWT secret
-สร้างค่าใหม่ `node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"` → แก้ใน Vercel → Redeploy
-ผู้ใช้ทุกคนจะถูก logout และต้อง login ใหม่
+`node -e "process.stdout.write(require('crypto').randomBytes(64).toString('hex'))" | gcloud secrets versions add EDDY_JWT_ACCESS_SECRET --data-file=- --project=sensorthing-by-pattrawuth`
+(ทำซ้ำกับ `EDDY_JWT_REFRESH_SECRET` — ห้ามใช้ค่าเดียวกัน) แล้ว Run trigger — ผู้ใช้ทุกคนต้อง login ใหม่
 
 ### บัญชีถูกล็อก (HTTP 429)
-ใส่รหัสผิดเกิน 5 ครั้ง/15 นาทีต่ออีเมล หรือ 20 ครั้ง/15 นาทีต่อ IP → รอ 15 นาที
-(ตัวนับเก็บใน memory ของ function — redeploy จะล้างตัวนับทั้งหมด)
+ใส่รหัสผิดเกิน 5 ครั้ง/15 นาทีต่ออีเมล หรือ 20 ครั้ง/15 นาทีต่อ IP -> รอ 15 นาที
+(ตัวนับอยู่ใน memory ของ instance — instance ใหม่/deploy ใหม่ล้างตัวนับ)
 
 ### รัน migration / SQL
-Neon Console → SQL Editor (เลือก database `gistda_eddy`) หรือ `psql` ผ่าน host **แบบ direct (ไม่มี `-pooler`)**
+pgAdmin ต่อ `34.15.167.211` (IP เครื่องต้องอยู่ใน Cloud SQL > Connections > Authorized networks, SSL required)
+ใส่ `SET search_path = eddy;` ก่อนทุกคำสั่ง — ห้ามสร้าง/แก้ตารางใน `public` (ของ FROST)
 
-### Backup / ย้ายข้อมูล
-- `pg_dump` จาก host แบบ direct เท่านั้น
-- **ห้าม restore ไฟล์ dump ผ่าน host `-pooler`** — dump มีคำสั่ง `set_config('search_path', '', false)` ซึ่งจะค้างอยู่ใน connection ของ pooler แล้วทำให้ query ของ API หาตารางไม่เจอ
-  ถ้าเผลอทำ: เปิด connection ผ่าน pooler หลาย ๆ อันพร้อมกันแล้วรัน `RESET ALL`
-- psql/pg_dump บน Windows ตรวจ cert ของ Neon ไม่ผ่านด้วย `sslrootcert=system` — ให้ส่งไฟล์ root CA เอง
-  (`node -e "require('fs').writeFileSync('roots.pem', require('tls').rootCertificates.join('\n'))"` แล้วใช้ `sslrootcert=roots.pem`)
+### Backup เฉพาะข้อมูลของเว็บนี้
+`pg_dump -h 34.15.167.211 -U postgres -d sensorthings_db -n eddy -Fc -f eddy.dump`
+(backup ทั้ง instance ทำอัตโนมัติทุกวันอยู่แล้ว — restore ทั้ง instance จะกระทบ FROST ด้วย)
 
 ### ดู log / error
-Vercel → project `gistda-eddy` → Logs (กรอง `/api`) — error ตอน start เช่น env ไม่ครบจะขึ้นว่า `[Config] ค่า environment ไม่ปลอดภัย` และ API ตอบ `500 FUNCTION_INVOCATION_FAILED`
+Cloud Run > `gistda-eddy` > Logs — env ไม่ครบจะเห็น `[Config] ค่า environment ไม่ปลอดภัย` และ revision ไม่ขึ้น
+ลิงก์ reset password (ตอนยังไม่ตั้ง SMTP) ค้นคำว่า `reset` ใน Logs
 
-## ข้อจำกัดของแผนฟรี
+### ตรวจช่องโหว่
+- dependency ที่อยู่ใน image: `npm audit --omit=dev` (ณ 2026-11-30: 0 รายการ)
+- base image: `trivy image --severity HIGH,CRITICAL gcr.io/distroless/nodejs24-debian13:nonroot`
+  (ณ 2026-11-30: 2 รายการใน libssl ส่วน QUIC ซึ่งแอปไม่ใช้ — ยังไม่มี fix จาก Debian)
+- runtime เป็น distroless (ไม่มี shell/npm) — debug ด้วย Logs ไม่ใช่การเข้าไปใน container
 
-- **Vercel Hobby** ใช้ได้เฉพาะงานส่วนตัว/ไม่เชิงพาณิชย์ — ถ้าใช้งานจริงในองค์กรควรย้ายไปแผน Pro หรือ server ของหน่วยงาน
-- **Rate limit** นับแยกต่อ function instance (memory store) จึงหลวมกว่ารัน server เดียว — ถ้าต้องการเข้มงวดให้เปลี่ยนเป็น Redis store
-- **Cold start** ครั้งแรกหลังว่างนาน ~0.5–2 วินาที; Neon compute หลับเมื่อว่างและตื่นเองเมื่อมี request
-- **ขอบเขตการปกครองบนแผนที่** — function instance ใหม่ต้องดึงข้อมูลจาก GISTDA (~150 MB) แล้วสร้างเส้นก่อนตอบ tile แรก (~10–30 วินาที, หน่วยความจำ ~750 MB) cache อยู่ใน `/tmp` ของ instance นั้นเท่านั้น ถ้าใช้งานจริงบ่อยควรย้ายไป server ที่มีดิสก์ถาวร หรือรอ library รองรับ index สำเร็จรูป
-- เงื่อนไขแผนฟรีเปลี่ยนได้ — ตรวจหน้า pricing ของ Vercel/Neon เป็นระยะ
+## ข้อจำกัด
 
-## สิ่งที่ยังค้าง / ควรทำก่อนใช้งานจริง
+- **ขอบเขตการปกครองบนแผนที่**: instance ใหม่ต้องดึงข้อมูล GISTDA (~150 MB) แล้วสร้างเส้นก่อนตอบ tile แรก (~10–30 วินาที, ~750 MB) จึงต้องใช้ 2Gi
+- **Rate limit** นับใน memory ต่อ instance -> max 2 instance
+- **Cold start**: ไม่มีคนใช้นาน instance ลงเหลือ 0 — request แรกช้ากว่าปกติ
+- **Cloud Run (สิงคโปร์) ↔ Cloud SQL (กรุงเทพฯ)** ข้ามประเทศทุก query — ย้าย Cloud Run ไป asia-southeast3 ได้ถ้าต้องการ latency ต่ำลง
+
+## สิ่งที่ยังค้าง / ควรทำ
 
 - [ ] ตั้ง SMTP เพื่อส่งอีเมล reset password จริง
-- [ ] เปลี่ยนรหัสผ่านบัญชี `superadmin@example.com` (รหัสปัจจุบันเคยถูกส่งในแชต)
-- [ ] ล้างข้อมูล mockup ก่อนเปิดให้ผู้ใช้จริง
-- [ ] ตรวจนโยบายหน่วยงาน/PDPA เรื่องเก็บข้อมูลบุคลากรบน cloud ต่างประเทศ
+- [ ] เปลี่ยนรหัสผ่านบัญชี `superadmin@example.com` (รหัสเคยถูกส่งในแชต) และล้างข้อมูล mockup ก่อนเปิดให้ผู้ใช้จริง
+- [ ] รหัสผ่าน `postgres` สั้น (9 ตัวอักษร) — เปลี่ยนเป็นค่ายาว; พิจารณาแยก DB user ของเว็บนี้ออกจาก FROST
+- [ ] ตั้ง Budget alert (Billing > Budgets & alerts)
+- [ ] ปิด/ลบ project บน Vercel (`gistda-eddy`) และ Neon (`gistda-eddy`) — ระบบเดิมก่อนย้ายมา GCP

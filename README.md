@@ -1,16 +1,23 @@
-# React + Vite
+# GISTDA Eddy
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+เว็บติดตามข้อมูลสถานีตรวจวัด (SensorThings / FROST-Server) พร้อมระบบผู้ใช้ — React (Vite) + Express
 
-Currently, two official plugins are available:
+| ส่วน | ที่อยู่ |
+|---|---|
+| หน้าเว็บ | `src/` (React, MUI, Leaflet/MapLibre, Highcharts) |
+| Auth API + เสิร์ฟหน้าเว็บบน production | `server/auth/` — ดู [`server/auth/README.md`](server/auth/README.md) |
+| ฐานข้อมูล | Cloud SQL `sensorthings_db` schema `eddy` (`server/auth/db/schema.sql`) |
+| Deploy / CI/CD | Cloud Build -> Cloud Run — ดู [`docs/deploy.md`](docs/deploy.md) |
+| Production | [`docs/production.md`](docs/production.md) |
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## พัฒนาบนเครื่อง
 
-## React Compiler
+```bash
+npm install
+cp server/auth/.env.example server/auth/.env   # ตั้งค่า DB / JWT secret
+npm run dev:all                                # Vite :5173 + API :5000
+```
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+ไฟล์ `.env` ที่ root ใช้กับ Vite: `VITE_API_URL=http://localhost:5000/api`, `VITE_FROST_URL=<URL ของ FROST-Server>`
 
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+ก่อนเปิด PR: `npm run lint` และ `npm run build` ต้องผ่าน — merge เข้า `main` ได้เฉพาะ **Squash and merge** (pipeline ไม่ deploy commit ที่ push ตรง)
