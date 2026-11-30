@@ -1,0 +1,2 @@
+# script ที่รันใน Cloud Build (Linux) ต้องเป็น LF เสมอ แม้ checkout บน Windows
+*.sh text eol=lf

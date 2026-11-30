@@ -227,7 +227,7 @@ sequenceDiagram
 
 ## 7. API Reference
 
-Base URL: `http://localhost:5000/api` (dev) — บน Vercel ใช้ `/api` โดเมนเดียวกับ frontend (ดู `vercel.json` → `api/index.js`)
+Base URL: `http://localhost:5000/api` (dev) — บน Cloud Run ใช้ `/api` โดเมนเดียวกับ frontend (Express ตัวเดียวเสิร์ฟทั้งหน้าเว็บและ API — ดู `Dockerfile`)
 
 | Method | Endpoint | Auth | Body | Response สำเร็จ |
 |--------|----------|------|------|----------------|
@@ -331,7 +331,7 @@ return axiosClient(originalRequest);</code></pre>
 <b>สิทธิ์ใน token ไม่อัปเดตทันที</b> — <code>verifyToken</code> ไม่ query DB ถ้า admin ระงับบัญชีหรือลด role ผู้ใช้ยังใช้ access token เดิมได้อีก ≤ 15 นาที นอกจากนี้ <code>/refresh</code> เช็ค <code>is_active</code> แต่ไม่เช็ค <code>is_approved</code>
 </td></tr>
 <tr><td>6</td><td>🟡 Deploy</td><td>
-<b>Rate limit ใช้ memory store</b> — บน Vercel (serverless) ตัวนับแยกกันต่อ instance และหายเมื่อ cold start จึงกัน brute-force ได้ไม่เต็มที่ ควรใช้ store ภายนอก เช่น Redis/Upstash
+<b>Rate limit ใช้ memory store</b> — บน Cloud Run ตัวนับแยกกันต่อ instance และหายเมื่อ instance ถูกทิ้ง (scale to zero / deploy ใหม่) จึงกัน brute-force ได้ไม่เต็มที่ — ตอนนี้จำกัด <code>max-instances=2</code> ไว้ ถ้าต้องการเข้มงวดควรใช้ store ภายนอก เช่น Redis (Memorystore)
 </td></tr>
 <tr><td>7</td><td>⚪ ดูแลระบบ</td><td>
 <b>ตาราง <code>refresh_tokens</code> ไม่มีการลบแถวเก่า</b> — ทุกครั้งที่ login เพิ่ม 1 แถว แถวที่หมดอายุหรือ revoke แล้วไม่ถูกลบ ควรตั้ง job ลบเป็นระยะ เช่น <code>DELETE FROM refresh_tokens WHERE expires_at &lt; NOW() OR revoked</code>

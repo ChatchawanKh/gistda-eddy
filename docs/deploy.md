@@ -1,57 +1,111 @@
-# Deploy ขึ้น cloud แบบฟรี (Vercel + Neon)
+# Deploy บน Google Cloud (Cloud Build -> Cloud Run)
 
-> คู่มือตั้งระบบใหม่ตั้งแต่ศูนย์ — สถานะ prod ปัจจุบันและวิธีดูแล ดู [`production.md`](production.md)
+หน้าเว็บ + Auth API อยู่ใน **Cloud Run service เดียว** (`Dockerfile`) — origin เดียวกัน refresh cookie (`SameSite=Strict`) จึงใช้ได้
+ฐานข้อมูลคือ Cloud SQL `sensorthings_db` schema `eddy` (schema `public` เป็นของ FROST-Server ห้ามแตะ)
 
-| ส่วน | บริการ | ไฟล์ |
+```
+PR -> Squash and merge เข้า main -> Cloud Build trigger (cloudbuild.yaml)
+  CheckConfig -> RequirePR -> Env -> Build -> Test(lint) -> Push -> Deploy(candidate, no traffic) -> SmokeTest -> Promote
+```
+
+| ขั้น | เงื่อนไข | ไม่ผ่านแล้วเกิดอะไร |
 |---|---|---|
-| Frontend (React/Vite) | Vercel (static) | `vercel.json` |
-| Auth API (`server/auth`) | Vercel Serverless Function | `api/index.js` → `server/auth/app.js` |
-| PostgreSQL | Neon (free) | — |
+| CheckConfig | substitution `_CONNECTION` `_RUNTIME_SA` `_CLOUDSQL_INSTANCE` ต้องตั้งแล้ว | หยุดทันที |
+| RequirePR | commit ต้องเป็น squash merge ของ PR เข้า `main` (`scripts/require-merged-pr.sh`) | push ตรงเข้า main = ไม่ deploy |
+| Env | สร้าง `.env.production` จาก `VITE_*` (URL สาธารณะเท่านั้น) | — |
+| Build | `docker build` (ใช้ `:builder` รอบก่อนเป็น cache) — รวม `npm run build` | ไม่ push |
+| Test | `npm run lint` ใน image builder | ไม่ push ไม่ deploy |
+| Deploy | revision ใหม่ `--no-traffic --tag=candidate` (ครั้งแรกที่ยังไม่มี service จะรับ traffic ทันที) | ผู้ใช้ยังอยู่ revision เดิม |
+| SmokeTest | `scripts/smoke-test.sh` กับ URL ของ candidate — หน้าเว็บ, SPA fallback, bundle, `/api/health` (รวม DB), 404/401 ของ API | ไม่ promote — ผู้ใช้ยังอยู่ revision เดิม |
+| Promote | traffic 100% -> revision ใหม่ | — |
 
-Frontend และ API อยู่โดเมนเดียวกัน: `vercel.json` rewrite `/api/*` ไปที่ function `api/index.js`
-ซึ่งเรียก Express app ตัวเดียวกับตอน dev (`server/auth/app.js`) refresh cookie (`sameSite: 'strict'`) จึงใช้ได้ตามปกติ
-และ function ตั้งให้รันที่ region `sin1` (Singapore) ใกล้กับ Neon
+ทดสอบ smoke test กับเครื่องตัวเองได้: `npm run build` แล้ว `cd server/auth && PORT=8090 STATIC_DIR=../../dist node server.js` และ `bash scripts/smoke-test.sh http://localhost:8090`
 
-ตอน dev บนเครื่องยังใช้ `npm run dev:all` เหมือนเดิม (`server/auth/server.js` → listen port 5000)
+## ตั้งค่าครั้งแรก
 
-> dependency ที่ API ใช้ (express, pg, nodemailer ฯลฯ) ต้องอยู่ใน `package.json` ที่ root ด้วย
-> เพราะ Vercel ติดตั้ง package จาก root เท่านั้น — ถ้าเพิ่ม package ใหม่ใน `server/auth` ให้เพิ่มที่ root ด้วย
+### สถานะ project `sensorthing-by-pattrawuth` (ณ 2026-11-30)
 
-## 1) ฐานข้อมูล — Neon
-
-1. สร้าง project ที่ <https://neon.tech> (region Singapore)
-2. SQL Editor → รัน `server/auth/db/schema.sql` แล้วตามด้วย `server/auth/db/migrations/003_add_is_approved.sql`
-3. สร้างบัญชี admin คนแรกตาม `server/auth/README.md` (หรือย้ายข้อมูลจาก DB เดิมด้วย `pg_dump --data-only`)
-
-## 2) Environment Variables บน Vercel (Settings → Environment Variables)
-
-| ชื่อ | ค่า |
+| รายการ | สถานะ |
 |---|---|
-| `VITE_API_URL` | `/api` |
-| `VITE_FROST_URL` | URL ของ FROST-Server |
-| `DATABASE_URL` | connection string จาก Neon (แบบ `-pooler`, ใช้ `sslmode=verify-full`) |
-| `DB_SSL` | `true` |
-| `NODE_ENV` | `production` |
-| `TRUST_PROXY` | `1` |
-| `CLIENT_ORIGIN` | URL ของเว็บ เช่น `https://gistda-eddy.vercel.app` |
-| `JWT_ACCESS_SECRET` / `JWT_REFRESH_SECRET` | ค่าสุ่มคนละค่า: `node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"` |
-| `JWT_ACCESS_EXPIRES_IN` / `JWT_REFRESH_EXPIRES_IN` | `15m` / `7d` |
-| `REMEMBER_ME_EXPIRES_IN` / `SESSION_EXPIRES_IN` | `30d` / `1d` |
-| `ENFORCE_EMAIL_DOMAIN` / `ALLOWED_EMAIL_DOMAIN` | `false` / `gistda.or.th` (รับทุกโดเมน — ตั้ง `true` ถ้าต้องการจำกัดโดเมนอีกครั้ง) |
-| `SMTP_HOST` `SMTP_PORT` `SMTP_SECURE` `SMTP_USER` `SMTP_PASS` `SMTP_FROM` | ค่าของผู้ให้บริการอีเมล (เว้นได้ — ลิงก์ reset จะไปอยู่ใน Logs ของ function แทน) |
+| API: Cloud Run, Cloud Build, Artifact Registry, Secret Manager, IAM, Cloud SQL Admin | เปิดแล้ว |
+| Artifact Registry `cloud-run-source-deploy` (asia-southeast1) | สร้างแล้ว + cleanup policy: เก็บ 5 image ล่าสุด และ tag `latest`/`builder`, ลบที่เก่ากว่า 7 วัน |
+| SA `gistda-eddy-run` | Cloud SQL Client (project) + Secret Accessor (ราย secret) |
+| SA `cicd-deployer` | Cloud Run Admin, Logs Writer, Cloud Build Read Token Accessor (project) + Artifact Registry Writer (เฉพาะ repo) + Service Account User (เฉพาะ `gistda-eddy-run`) |
+| Secret `EDDY_JWT_ACCESS_SECRET`, `EDDY_JWT_REFRESH_SECRET`, `EDDY_DB_PASSWORD` | สร้างแล้ว |
+| Cloud SQL | `sensorthing-by-pattrawuth:asia-southeast3:sensor-thing-db` (กรุงเทพฯ) |
+| GitHub connection `eddy-github-conn` (asia-southeast1) | เชื่อมแล้ว — repository `ChatchawanKh-gistda-eddy` |
+| Trigger `gistda-eddy-main` (asia-southeast1) | push `^main$` -> `cloudbuild.yaml`, SA `cicd-deployer`, ข้าม `docs/**` และ `*.md` |
 
-ตัวแปรที่ไม่ขึ้นต้นด้วย `VITE_` จะไม่ถูกฝังลง frontend จึงเก็บค่าลับได้อย่างปลอดภัย
-แก้ env แล้วต้อง **Redeploy** ทุกครั้ง
+ประหยัดค่าใช้จ่าย: Cloud Build ใช้เครื่อง default (e2-standard-2 อยู่ใน free tier 2,500 นาที/เดือน) ·
+Cloud Run `min-instances=0`, คิด CPU เฉพาะตอนมี request, ไม่ใช้ CPU boost · secret 3 ตัวอยู่ใน free tier (6 version)
 
-## 3) ตรวจสอบ
+คำสั่งด้านล่างคือสิ่งที่ทำไปแล้ว (เก็บไว้สำหรับตั้ง project ใหม่)
 
-- `https://<โดเมน>/api/health` → `{"status":"ok"}`
-- เปิด `/login` ตรง ๆ แล้ว refresh หน้าได้ (ไม่ 404)
-- login → refresh หน้า → ยังอยู่ในระบบ
+```bash
+PROJECT=sensorthing-by-pattrawuth
+REGION=asia-southeast1
+RUN_SA=gistda-eddy-run@$PROJECT.iam.gserviceaccount.com      # SA ที่ Cloud Run ใช้รัน
+BUILD_SA=cicd-deployer@$PROJECT.iam.gserviceaccount.com      # SA ที่ trigger ใช้ build/deploy
 
-## ข้อจำกัดของ Vercel แผน Hobby (ฟรี)
+gcloud config set project $PROJECT
+gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com \
+  secretmanager.googleapis.com sqladmin.googleapis.com
 
-- ใช้สำหรับงานส่วนตัว/ไม่เชิงพาณิชย์ — ถ้าจะใช้งานจริงในองค์กรควรพิจารณาแผน Pro หรือ server ของหน่วยงาน
-- rate limit (`middleware/rateLimit.js`) ใช้ memory store นับแยกต่อ function instance จึงหลวมกว่าตอนรัน server เดียว
-- cold start ครั้งแรกหลังว่างนานราว 1–2 วินาที (ไม่ต้องตั้ง keep-alive)
-- เงื่อนไขแพ็กเกจฟรีเปลี่ยนได้ ควรตรวจหน้า pricing ก่อนใช้งานจริง
+# 1) Artifact Registry (ข้ามได้ถ้ามี cloud-run-source-deploy อยู่แล้ว)
+gcloud artifacts repositories create cloud-run-source-deploy --repository-format=docker --location=$REGION
+
+# 2) SA ของ Cloud Run + สิทธิ์ต่อ Cloud SQL (ถ้า Cloud SQL อยู่คนละ project ให้ bind ที่ project ของ Cloud SQL)
+gcloud iam service-accounts create gistda-eddy-run --display-name="GISTDA Eddy (Cloud Run)"
+gcloud projects add-iam-policy-binding $PROJECT --member=serviceAccount:$RUN_SA --role=roles/cloudsql.client
+
+# 3) Secret Manager — ค่าลับไม่อยู่ใน repo/image
+node -e "process.stdout.write(require('crypto').randomBytes(64).toString('hex'))" | gcloud secrets create EDDY_JWT_ACCESS_SECRET --data-file=-
+node -e "process.stdout.write(require('crypto').randomBytes(64).toString('hex'))" | gcloud secrets create EDDY_JWT_REFRESH_SECRET --data-file=-
+printf '%s' '<รหัสผ่าน DB_USER>' | gcloud secrets create EDDY_DB_PASSWORD --data-file=-
+for s in EDDY_JWT_ACCESS_SECRET EDDY_JWT_REFRESH_SECRET EDDY_DB_PASSWORD; do
+  gcloud secrets add-iam-policy-binding $s --member=serviceAccount:$RUN_SA --role=roles/secretmanager.secretAccessor
+done
+
+# 4) สิทธิ์ของ SA ที่ trigger ใช้
+for r in roles/run.admin roles/artifactregistry.writer roles/logging.logWriter roles/cloudbuild.readTokenAccessor; do
+  gcloud projects add-iam-policy-binding $PROJECT --member=serviceAccount:$BUILD_SA --role=$r
+done
+gcloud iam service-accounts add-iam-policy-binding $RUN_SA --member=serviceAccount:$BUILD_SA --role=roles/iam.serviceAccountUser
+```
+
+5) **เชื่อม GitHub** — Cloud Build > Repositories (2nd gen) > Create host connection: GitHub, region `asia-southeast1`
+   (ติดตั้ง GitHub App บนบัญชี ChatchawanKh เฉพาะ repo `gistda-eddy`) > Link repository
+   ชื่อ repository ที่ Console ตั้งให้ (`ChatchawanKh-gistda-eddy`) ต้องตรงกับ `_GH_REPO`
+
+6) **สร้าง trigger**
+
+```bash
+gcloud builds triggers create github --name=gistda-eddy-main --region=$REGION \
+  --repository=projects/$PROJECT/locations/$REGION/connections/eddy-github-conn/repositories/ChatchawanKh-gistda-eddy \
+  --branch-pattern='^main$' --build-config=cloudbuild.yaml \
+  --ignored-files='docs/**,*.md,**/*.md' \
+  --service-account=projects/$PROJECT/serviceAccounts/$BUILD_SA
+```
+
+ค่าทั้งหมด (`_CONNECTION`, `_RUNTIME_SA`, `_CLOUDSQL_INSTANCE`, `_MEMORY`, `_MAX_INSTANCES`, `_DB_*`, `_FROST_URL`) อยู่ใน `cloudbuild.yaml` — override ใน trigger ได้
+`_CLIENT_ORIGIN` ว่าง = `https://gistda-eddy-<project number>.asia-southeast1.run.app` — ใช้ custom domain เมื่อไรให้ตั้งค่านี้
+
+7) **GitHub** — Settings > General > Pull Requests: เปิด *Allow squash merging* อย่างเดียว (ปิด merge commit / rebase)
+   และ (repo public) Settings > Rules: บังคับให้ `main` merge ผ่าน PR เท่านั้น
+
+## งานดูแล
+
+- **Rollback**: `gcloud run services update-traffic gistda-eddy --region=asia-southeast1 --to-revisions=<REVISION เดิม>=100`
+  (Cloud Run > gistda-eddy > Revisions ดูชื่อ revision) — deploy รอบถัดไปจะ promote ตามปกติ
+- **เปลี่ยนค่าลับ**: `gcloud secrets versions add EDDY_<NAME> --data-file=-` แล้ว deploy ใหม่ (ใช้ `:latest` ตอน deploy)
+- **Migration ฐานข้อมูล**: pipeline ไม่รันให้ — รันเองด้วย `SET search_path = eddy;` นำหน้า SQL
+- **Log**: Cloud Run > gistda-eddy > Logs — env ไม่ครบจะเห็น `[Config] ค่า environment ไม่ปลอดภัย` และ revision ไม่ขึ้น
+- **SMTP**: ยังไม่ได้ตั้ง — ลิงก์ reset password อยู่ใน Logs; ตั้งเมื่อไรให้เพิ่ม `SMTP_*` ใน env และ `SMTP_PASS` เป็น secret
+
+## ข้อจำกัด
+
+- **Memory 2Gi**: ชั้นขอบเขตการปกครองสร้างเส้นตอน runtime (~750 MB) และ cache ข้อมูล GISTDA (~150 MB) ใน `/tmp` ซึ่งนับเป็น RAM
+  instance ใหม่ตอบ tile แรกช้า ~10–30 วินาที — ลดเหลือ 512Mi–1Gi ได้เมื่อ `admin-boundary` รองรับ index ที่สร้างตอน build
+  (แบบ `scripts/build-boundary-index.mjs` ของ gistda-gidea/air-quality-web)
+- **Rate limit** นับใน memory ต่อ instance -> `_MAX_INSTANCES` ตั้งต่ำไว้ (2)
+- `package-lock.json` ต้องอ้าง `admin-boundary` แบบ `git+https://` (Cloud Build ไม่มี SSH key) — ถ้า `npm install` เปลี่ยนกลับเป็น `git+ssh://` ให้แก้ก่อน commit

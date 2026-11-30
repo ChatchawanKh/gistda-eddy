@@ -1,7 +1,6 @@
 // server/auth/app.js
-// สร้าง Express app (ไม่ listen) — ใช้ร่วมกันระหว่าง
-//   - server.js      : รันแบบ server ปกติตอน dev บนเครื่อง
-//   - api/index.js   : รันเป็น Vercel Serverless Function ตอน deploy
+// สร้าง Express app (ไม่ listen) — server.js เป็นคน listen ทั้งตอน dev และบน Cloud Run
+// บน Cloud Run (ตั้ง STATIC_DIR) app นี้เสิร์ฟหน้าเว็บ dist/ ด้วย -> หน้าเว็บกับ /api อยู่ origin เดียวกัน
 import dotenv from 'dotenv';
 dotenv.config();
 
@@ -13,6 +12,8 @@ import validateEnv from './config/validateEnv.js';
 import authRoutes from './routes/auth.routes.js';
 import userRoutes from './routes/user.routes.js';
 import { createBoundaryMiddleware } from './utils/boundaryTiles.js';
+import { mountStaticSite } from './utils/staticSite.js';
+import pool from './db/pool.js';
 
 validateEnv();
 
@@ -32,13 +33,25 @@ app.use(cors({
 app.use(express.json());
 app.use(cookieParser());
 
-app.get('/api/health', (req, res) => res.json({ status: 'ok', service: 'auth-api' }));
+// ตรวจการเชื่อมต่อฐานข้อมูลด้วย — smoke test หลัง deploy ใช้ endpoint นี้ยืนยันว่า DB/secret ถูกต้อง
+app.get('/api/health', async (req, res) => {
+  try {
+    await pool.query('SELECT 1');
+    res.json({ status: 'ok', service: 'auth-api', db: 'ok' });
+  } catch (err) {
+    console.error('[Health] DB check failed:', err.message);
+    res.status(503).json({ status: 'error', service: 'auth-api', db: 'error' });
+  }
+});
 
 app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
 
 // /api/boundary-tiles/{z}/{x}/{y} และ /api/boundary-fonts/... (ชั้นขอบเขตการปกครองบนแผนที่)
 app.use(createBoundaryMiddleware());
+
+// หน้าเว็บ (dist/) — เฉพาะเมื่อตั้ง STATIC_DIR (Cloud Run); ต้องอยู่ก่อน 404 handler
+mountStaticSite(app);
 
 // 404 handler
 app.use((req, res) => res.status(404).json({ message: 'ไม่พบ endpoint ที่ร้องขอ' }));

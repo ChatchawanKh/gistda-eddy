@@ -1,0 +1,180 @@
+# CI/CD: push main (จาก Squash and merge PR) -> build -> lint -> push image -> deploy candidate -> smoke test -> promote
+# หน้าเว็บ + Auth API อยู่ใน Cloud Run service เดียว (ดู Dockerfile) — ตั้งค่าครั้งแรกดู docs/deploy-gcp.md
+# ดัดแปลงจาก gistda-gidea/air-quality-web
+#
+# ค่า __SET_ME__ ต้องแก้ก่อนใช้ (หรือ override ใน trigger) — ขั้น CheckConfig จะ fail ถ้ายังเหลือ
+substitutions:
+  _REGION: asia-southeast1
+  _AR_REPO: cloud-run-source-deploy
+  _SERVICE: gistda-eddy
+  _CONNECTION: eddy-github-conn      # ชื่อ Cloud Build GitHub connection (2nd gen)
+  _GH_REPO: ChatchawanKh-gistda-eddy # ชื่อ repository ใน connection (ไม่ใช่ owner/repo)
+  _RUNTIME_SA: gistda-eddy-run@sensorthing-by-pattrawuth.iam.gserviceaccount.com   # SA ที่ Cloud Run ใช้รัน
+  _CLOUDSQL_INSTANCE: sensorthing-by-pattrawuth:asia-southeast3:sensor-thing-db     # Cloud SQL อยู่กรุงเทพฯ (Cloud Run อยู่ _REGION)
+  _DB_NAME: sensorthings_db
+  _DB_SCHEMA: eddy                   # ตารางของ backend (public เป็นของ FROST-Server)
+  _DB_USER: postgres
+  _CLIENT_ORIGIN: ""                 # ว่าง = URL ของ Cloud Run (https://<service>-<project number>.<region>.run.app)
+  _FROST_URL: https://frost-server-525761453193.asia-southeast1.run.app/FROST-Server/v1.1
+  _MEMORY: 2Gi                       # ชั้นขอบเขตการปกครองสร้างเส้นตอน runtime ใช้ ~750 MB + cache ใน /tmp (นับเป็น RAM)
+  _MAX_INSTANCES: "2"                # rate limit ของ login เก็บใน memory ต่อ instance -> อย่าตั้งสูง
+
+options:
+  logging: CLOUD_LOGGING_ONLY          # จำเป็นเมื่อ trigger รันด้วย user-specified service account
+  substitutionOption: ALLOW_LOOSE
+  # ไม่ระบุ machineType -> ใช้ e2-standard-2 ซึ่งอยู่ใน free tier ของ Cloud Build (2,500 นาที/เดือน)
+  # build ช้ากว่า E2_HIGHCPU_8 แต่ไม่เสียค่า build
+
+steps:
+  - id: CheckConfig
+    name: bash
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        bad=0
+        for kv in "_CONNECTION=${_CONNECTION}" "_RUNTIME_SA=${_RUNTIME_SA}" "_CLOUDSQL_INSTANCE=${_CLOUDSQL_INSTANCE}"; do
+          case "$$kv" in *__SET_ME__*|*=) echo "FAIL  ยังไม่ได้ตั้ง $${kv%%=*} (cloudbuild.yaml substitutions หรือ trigger)"; bad=1;; esac
+        done
+        exit $$bad
+
+  - id: RequirePR
+    name: gcr.io/cloud-builders/gcloud
+    entrypoint: bash
+    args:
+      - scripts/require-merged-pr.sh
+      - $COMMIT_SHA
+      - $REPO_FULL_NAME
+      - projects/$PROJECT_ID/locations/${_REGION}/connections/${_CONNECTION}/repositories/${_GH_REPO}
+
+  # .env.production ให้ Vite (มีแต่ URL สาธารณะ) — ค่าลับห้ามขึ้นต้นด้วย VITE_ และห้ามอยู่ที่นี่
+  - id: Env
+    name: bash
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        env | grep -E '^VITE_[A-Z0-9_]+=.' | sort > .env.production
+        echo "VITE vars:"; cut -d= -f1 .env.production
+    env:
+      - VITE_API_URL=/api
+      - VITE_FROST_URL=${_FROST_URL}
+
+  # เครื่อง build ใหม่ทุกครั้ง -> ดึง stage builder รอบก่อน (tag :builder) มาเป็น cache ของ npm ci
+  - id: Build
+    name: gcr.io/cloud-builders/docker
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        IMAGE=${_REGION}-docker.pkg.dev/$PROJECT_ID/${_AR_REPO}/${_SERVICE}
+        docker pull $$IMAGE:builder || true
+        docker build --target builder --cache-from $$IMAGE:builder -t $$IMAGE:builder .
+        docker build --cache-from $$IMAGE:builder -t $$IMAGE:$SHORT_SHA -t $$IMAGE:latest .
+
+  # ESLint ใน image stage builder (มี node_modules + source ครบ) — ไม่ผ่าน = ไม่ push ไม่ deploy
+  # (npm run build ผ่านแล้วในขั้น Build) · เพิ่ม test ที่นี่เมื่อมี เช่น && npx vitest run
+  - id: Test
+    name: gcr.io/cloud-builders/docker
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        docker run --rm ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_AR_REPO}/${_SERVICE}:builder \
+          sh -c "npm run lint"
+
+  - id: Push
+    name: gcr.io/cloud-builders/docker
+    args: [push, --all-tags, "${_REGION}-docker.pkg.dev/$PROJECT_ID/${_AR_REPO}/${_SERVICE}"]
+
+  # revision ใหม่ขึ้นแบบไม่มี traffic (tag candidate) -> SmokeTest -> Promote
+  # ครั้งแรกที่ยังไม่มี service: --no-traffic ใช้ไม่ได้ จึง deploy ตรง (ยังไม่มีผู้ใช้)
+  # ประหยัด: min-instances=0 (ไม่มีคนใช้ = ไม่เสียเงิน), --cpu-throttling (คิด CPU เฉพาะตอนตอบ request),
+  #          --no-cpu-boost (ไม่จ่าย CPU เพิ่มตอน start แลกกับ cold start ช้าลงเล็กน้อย)
+  - id: Deploy
+    name: gcr.io/cloud-builders/gcloud
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        set -euo pipefail
+        ORIGIN="${_CLIENT_ORIGIN}"
+        [[ -n "$$ORIGIN" ]] || ORIGIN="https://${_SERVICE}-$PROJECT_NUMBER.${_REGION}.run.app"
+
+        # ค่าที่ไม่ลับ — ค่าลับมาจาก Secret Manager (--set-secrets)
+        cat > /workspace/env.yaml <<EOF
+        NODE_ENV: "production"
+        TRUST_PROXY: "1"
+        CLIENT_ORIGIN: "$$ORIGIN"
+        DB_HOST: "/cloudsql/${_CLOUDSQL_INSTANCE}"
+        DB_PORT: "5432"
+        DB_USER: "${_DB_USER}"
+        DB_NAME: "${_DB_NAME}"
+        DB_SCHEMA: "${_DB_SCHEMA}"
+        DB_SSL: "false"
+        JWT_ACCESS_EXPIRES_IN: "15m"
+        JWT_REFRESH_EXPIRES_IN: "7d"
+        REMEMBER_ME_EXPIRES_IN: "30d"
+        SESSION_EXPIRES_IN: "1d"
+        ENFORCE_EMAIL_DOMAIN: "false"
+        ALLOWED_EMAIL_DOMAIN: "gistda.or.th"
+        EOF
+        echo "CLIENT_ORIGIN=$$ORIGIN"
+
+        TRAFFIC=(--no-traffic)
+        if ! gcloud run services describe ${_SERVICE} --region=${_REGION} --format='value(name)' >/dev/null 2>&1; then
+          echo "service ${_SERVICE} ยังไม่มี -> deploy ครั้งแรก (รับ traffic ทันที)"
+          TRAFFIC=()
+        fi
+
+        gcloud run deploy ${_SERVICE} \
+          --image=${_REGION}-docker.pkg.dev/$PROJECT_ID/${_AR_REPO}/${_SERVICE}:$SHORT_SHA \
+          --region=${_REGION} \
+          --platform=managed \
+          --execution-environment=gen2 \
+          --port=8080 \
+          --memory=${_MEMORY} \
+          --cpu=1 \
+          --no-cpu-boost \
+          --cpu-throttling \
+          --min-instances=0 \
+          --max-instances=${_MAX_INSTANCES} \
+          --concurrency=80 \
+          --timeout=300 \
+          --allow-unauthenticated \
+          --service-account=${_RUNTIME_SA} \
+          --add-cloudsql-instances=${_CLOUDSQL_INSTANCE} \
+          --env-vars-file=/workspace/env.yaml \
+          --set-secrets=JWT_ACCESS_SECRET=EDDY_JWT_ACCESS_SECRET:latest,JWT_REFRESH_SECRET=EDDY_JWT_REFRESH_SECRET:latest,DB_PASSWORD=EDDY_DB_PASSWORD:latest \
+          --labels=managed-by=gcp-cloud-build-deploy-cloud-run,commit-sha=$COMMIT_SHA,gcb-build-id=$BUILD_ID \
+          "$${TRAFFIC[@]}" \
+          --tag=candidate \
+          --quiet
+
+  # tag candidate ต้องชี้ revision ที่เพิ่งสร้าง (กันทดสอบ revision เก่าแล้ว promote ของที่ไม่ได้ทดสอบ)
+  - id: SmokeTest
+    name: gcr.io/cloud-builders/gcloud
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        gcloud run services describe ${_SERVICE} --region=${_REGION} --format=json > /workspace/service.json
+        URL=$$(python3 -c "
+        import json
+        s = json.load(open('/workspace/service.json'))
+        t = next(t for t in s['status']['traffic'] if t.get('tag') == 'candidate')
+        assert t['revisionName'] == s['status']['latestCreatedRevisionName'], 'candidate tag is not on the latest revision'
+        print(t['url'])
+        ") || exit 1
+        bash scripts/smoke-test.sh "$$URL"
+
+  # --no-traffic ปัก traffic ไว้ที่ revision เดิม -> --to-latest ให้ 100% ไป revision ใหม่และกลับไปตาม latest
+  - id: Promote
+    name: gcr.io/cloud-builders/gcloud
+    entrypoint: gcloud
+    args: [run, services, update-traffic, "${_SERVICE}", --platform=managed, "--region=${_REGION}", --to-latest, --quiet]
+
+images:
+  - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_AR_REPO}/${_SERVICE}:$SHORT_SHA
+
+timeout: 1800s   # e2-standard-2 + build ครั้งแรกที่ยังไม่มี cache ใช้เวลานานกว่า
