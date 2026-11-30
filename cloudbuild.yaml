@@ -1,11 +1,12 @@
-# CI/CD: push main (จาก Squash and merge PR) -> RequirePR -> Build (+lint) -> Push -> Deploy
+# CI/CD: push main (จาก Squash and merge PR)
+#   RequirePR -> Build (+lint) -> Push -> Deploy (candidate, no traffic) -> SmokeTest -> Promote
 # หน้าเว็บ + Auth API อยู่ใน Cloud Run service เดียว (ดู Dockerfile) — ตั้งค่าครั้งแรกดู docs/deploy.md
 #
-# ใช้ความสามารถของ GCP แทนการเขียนเอง:
-#   - Cloud Run startup probe (/api/health ตรวจ DB ด้วย): revision ใหม่ที่ไม่ผ่านจะไม่ได้รับ traffic,
-#     deploy fail และผู้ใช้ยังอยู่ revision เดิม — ไม่ต้องมี smoke test / candidate / promote เอง
-#   - Rollback: Cloud Run revisions (ดู docs/production.md)
-#   - ค่าลับ: Secret Manager · ต่อ DB: Cloud SQL connection ของ Cloud Run (unix socket)
+# ด่านตรวจ revision ใหม่ 2 ชั้น:
+#   1) Cloud Run startup probe (/api/health: server ขึ้น + ต่อ DB ได้) — ไม่ผ่าน = revision ไม่พร้อม, deploy fail
+#   2) SmokeTest (scripts/smoke-test.sh) กับ URL ของ candidate — หน้าเว็บ, SPA fallback, bundle, API
+#      ไม่ผ่าน = ไม่ promote, ผู้ใช้ยังอยู่ revision เดิม
+# Rollback: Cloud Run revisions · ค่าลับ: Secret Manager · ต่อ DB: Cloud SQL connection ของ Cloud Run (unix socket)
 substitutions:
   _REGION: asia-southeast1
   _AR_REPO: cloud-run-source-deploy
@@ -57,6 +58,15 @@ steps:
         set -euo pipefail
         ORIGIN="${_CLIENT_ORIGIN}"
         [[ -n "$$ORIGIN" ]] || ORIGIN="https://${_SERVICE}-$PROJECT_NUMBER.${_REGION}.run.app"
+
+        # revision ใหม่ขึ้นแบบไม่มี traffic (tag candidate) -> SmokeTest -> Promote
+        # ครั้งแรกที่ยังไม่มี service: --no-traffic ใช้ไม่ได้ จึง deploy ตรง (ยังไม่มีผู้ใช้)
+        TRAFFIC=(--no-traffic)
+        if ! gcloud run services describe ${_SERVICE} --region=${_REGION} --format='value(name)' >/dev/null 2>&1; then
+          echo "service ${_SERVICE} ยังไม่มี -> deploy ครั้งแรก (รับ traffic ทันที)"
+          TRAFFIC=()
+        fi
+
         gcloud run deploy ${_SERVICE} \
           --image=${_REGION}-docker.pkg.dev/$PROJECT_ID/${_AR_REPO}/${_SERVICE}:$SHORT_SHA \
           --region=${_REGION} \
@@ -70,6 +80,31 @@ steps:
           --startup-probe=httpGet.path=/api/health,periodSeconds=5,timeoutSeconds=3,failureThreshold=12 \
           --set-env-vars=TRUST_PROXY=1,CLIENT_ORIGIN=$$ORIGIN,DB_HOST=/cloudsql/${_CLOUDSQL_INSTANCE},DB_USER=${_DB_USER},DB_NAME=${_DB_NAME},DB_SCHEMA=${_DB_SCHEMA} \
           --set-secrets=JWT_ACCESS_SECRET=EDDY_JWT_ACCESS_SECRET:latest,JWT_REFRESH_SECRET=EDDY_JWT_REFRESH_SECRET:latest,DB_PASSWORD=EDDY_DB_PASSWORD:latest \
+          "$${TRAFFIC[@]}" \
+          --tag=candidate \
           --quiet
+
+  # tag candidate ต้องชี้ revision ที่เพิ่งสร้าง (กันทดสอบ revision เก่าแล้ว promote ของที่ไม่ได้ทดสอบ)
+  - id: SmokeTest
+    name: gcr.io/cloud-builders/gcloud
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        gcloud run services describe ${_SERVICE} --region=${_REGION} --format=json > /workspace/service.json
+        URL=$$(python3 -c "
+        import json
+        s = json.load(open('/workspace/service.json'))
+        t = next(t for t in s['status']['traffic'] if t.get('tag') == 'candidate')
+        assert t['revisionName'] == s['status']['latestCreatedRevisionName'], 'candidate tag is not on the latest revision'
+        print(t['url'])
+        ") || exit 1
+        bash scripts/smoke-test.sh "$$URL"
+
+  # --no-traffic ปัก traffic ไว้ที่ revision เดิม -> --to-latest ให้ 100% ไป revision ใหม่และกลับไปตาม latest
+  - id: Promote
+    name: gcr.io/cloud-builders/gcloud
+    entrypoint: gcloud
+    args: [run, services, update-traffic, "${_SERVICE}", "--region=${_REGION}", --to-latest, --quiet]
 
 timeout: 1800s   # e2-standard-2 ไม่มี layer cache — build ทุกครั้งเริ่มจากศูนย์

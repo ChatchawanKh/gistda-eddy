@@ -5,7 +5,7 @@
 
 ```
 PR -> Squash and merge เข้า main -> Cloud Build trigger (cloudbuild.yaml)
-  RequirePR -> Build (lint + vite build ใน Dockerfile) -> Push -> Deploy (Cloud Run startup probe)
+  RequirePR -> Build (lint + vite build ใน Dockerfile) -> Push -> Deploy (candidate, no traffic) -> SmokeTest -> Promote
 ```
 
 | ขั้น | เงื่อนไข | ไม่ผ่านแล้วเกิดอะไร |
@@ -13,11 +13,13 @@ PR -> Squash and merge เข้า main -> Cloud Build trigger (cloudbuild.yaml
 | RequirePR | commit ต้องเป็น squash merge ของ PR เข้า `main` (`scripts/require-merged-pr.sh`) | push ตรงเข้า main = ไม่ deploy |
 | Build | `docker build` — ใน Dockerfile รัน `npm run lint && npm run build` | ไม่ push ไม่ deploy |
 | Push | image `:SHORT_SHA` ขึ้น Artifact Registry | — |
-| Deploy | `gcloud run deploy` + **startup probe** `GET /api/health` (server ขึ้น + ต่อ Cloud SQL ได้) | revision ใหม่ไม่ได้รับ traffic, deploy fail — ผู้ใช้ยังอยู่ revision เดิม (Cloud Run จัดการเอง) |
+| Deploy | revision ใหม่ `--no-traffic --tag=candidate` + **startup probe** `GET /api/health` (server ขึ้น + ต่อ Cloud SQL ได้) — ครั้งแรกที่ยังไม่มี service จะรับ traffic ทันที | probe ไม่ผ่าน = revision ไม่พร้อม, deploy fail — ผู้ใช้ยังอยู่ revision เดิม |
+| SmokeTest | `scripts/smoke-test.sh` กับ URL ของ candidate — หน้าเว็บ, SPA fallback, bundle, asset 404, `/api/health`, 404/401 ของ API, boundary tile (เตือน) | ไม่ promote — ผู้ใช้ยังอยู่ revision เดิม |
+| Promote | traffic 100% -> revision ใหม่ | — |
 
 ค่า `VITE_*` ตอน build อยู่ใน `.env.production` (commit ไว้ — มีแต่ URL สาธารณะ)
-ใช้ของที่ GCP มีให้แทนการเขียนเอง: startup probe แทน smoke test/candidate/promote, Cloud Run revisions แทน rollback script,
-Secret Manager แทนไฟล์ค่าลับ, Cloud SQL connection ของ Cloud Run แทนการจัดการ SSL/IP เอง
+
+ทดสอบ smoke test กับเครื่องตัวเองได้: `npm run build` แล้ว `cd server/auth && PORT=8090 STATIC_DIR=../../dist node server.js` และ `bash scripts/smoke-test.sh http://localhost:8090`
 
 ## ตั้งค่าครั้งแรก
 
