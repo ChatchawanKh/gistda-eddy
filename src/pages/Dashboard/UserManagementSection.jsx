@@ -110,12 +110,10 @@ const BULK_ACTION_LABELS = {
   },
 };
 
-// ข้อความ tooltip ที่ใช้ซ้ำ เมื่อกำลังอยู่ในโหมดเลือกหลายแถว (bulk mode) — บังคับให้ใช้
-// แถบดำเนินการพร้อมกันด้านบนแทนปุ่ม/Chip รายแถว เพื่อไม่ให้สับสนว่า action มีผลกับแถวเดียวหรือทั้งกลุ่ม
+// bulk mode ปิด action รายแถว ให้ใช้แถบด้านบนแทน
 const BULK_MODE_LOCK_HINT = "";
 
-// เงื่อนไขรหัสผ่านที่โชว์เป็น checklist สด ๆ ระหว่างพิมพ์ (ใช้ร่วมกันทั้ง dialog เพิ่มผู้ใช้งาน
-// และ dialog ตั้งรหัสผ่านใหม่ — ไม่รวมกฎ blacklist/ผูกกับอีเมล เพราะแจ้งผ่าน error message ตอน submit แทน)
+// checklist ระหว่างพิมพ์ (blacklist แจ้งตอน submit)
 const PASSWORD_RULES = [
   {
     key: "length",
@@ -132,10 +130,7 @@ const PASSWORD_RULES = [
   },
 ];
 
-// ---- Helper: ผสมสีให้ได้ผลลัพธ์ทึบแสง 100% (ไม่ใช้ alpha) ----
-// ใช้เฉพาะกับพื้นหลังของคอลัมน์ sticky (checkbox ซ้าย / การจัดการ ขวา) เท่านั้น
-// เพราะพื้นหลังแบบโปร่งแสง (alpha) จะโดนเนื้อหาของแถวอื่นที่เลื่อนอยู่ด้านล่าง
-// ทะลุขึ้นมาซ้อนทับตัวหนังสือตอน scroll แนวนอน — ต้องผสมเป็นสีทึบไว้ล่วงหน้าแทน
+// ผสมสีทึบสำหรับคอลัมน์ sticky (alpha จะเห็นแถวที่เลื่อนอยู่ข้างใต้ทะลุขึ้นมา)
 function parseColorToRgb(input) {
   if (!input) return [255, 255, 255];
   const value = String(input).trim();
@@ -165,9 +160,7 @@ function mixOpaqueColor(tintColor, baseColor, ratio) {
   return `rgb(${mix(tr, br)}, ${mix(tg, bg)}, ${mix(tb, bb)})`;
 }
 
-/* ============================================================================
- * PasswordChecklist — โชว์เมื่อเริ่มพิมพ์ (Collapse) + scale bar ความแข็งแรง
- * ==========================================================================*/
+// PasswordChecklist — แสดงเมื่อเริ่มพิมพ์ + แถบความแข็งแรง
 const PasswordChecklist = memo(function PasswordChecklist({ password }) {
   const theme = useTheme();
   const isVisible = password.length > 0;
@@ -317,9 +310,7 @@ const PasswordChecklist = memo(function PasswordChecklist({ password }) {
   );
 });
 
-/* ============================================================================
- * AddUserDialog — state ของฟอร์มอยู่ภายในตัวมันเอง ไม่ผูกกับ component แม่
- * ==========================================================================*/
+// AddUserDialog
 const AddUserDialog = memo(function AddUserDialog({
   open,
   onClose,
@@ -340,6 +331,9 @@ const AddUserDialog = memo(function AddUserDialog({
     () => validatePassword(form.password, form.email),
     [form.password, form.email],
   );
+  // กฎที่ checklist ไม่ได้แสดง (ช่องว่าง, ตัวซ้ำ, คำง่าย, ชื่ออีเมล)
+  const extraPasswordError =
+    PASSWORD_RULES.every((rule) => rule.test(form.password)) ? createPasswordErrors[0] : null;
   const isCreatePasswordValid =
     form.password.length > 0 && createPasswordErrors.length === 0;
   const createPasswordsMatch =
@@ -479,6 +473,11 @@ const AddUserDialog = memo(function AddUserDialog({
               />
               <Box sx={{ mt: 1 }}>
                 <PasswordChecklist password={form.password} />
+                {extraPasswordError && (
+                  <Typography variant="caption" color="error" sx={{ display: "block", mt: 0.5, pl: 0.5 }}>
+                    {extraPasswordError}
+                  </Typography>
+                )}
               </Box>
             </Box>
 
@@ -578,9 +577,7 @@ const AddUserDialog = memo(function AddUserDialog({
   );
 });
 
-/* ============================================================================
- * ResetPasswordDialog
- * ==========================================================================*/
+// ResetPasswordDialog
 const ResetPasswordDialog = memo(function ResetPasswordDialog({
   target,
   onClose,
@@ -590,8 +587,7 @@ const ResetPasswordDialog = memo(function ResetPasswordDialog({
   // จอ xs: เปิดเต็มจอ ฟอร์มหลายช่องไม่ถูกบีบ และปุ่มยืนยันไม่ตกขอบจอ
   const fullScreen = useMediaQuery(theme.breakpoints.down("sm"));
 
-  // ใช้สี primary เป็น accent เพราะการตั้งรหัสผ่านใหม่ไม่ใช่ action ที่ทำลาย/เสี่ยง
-  // เหมือน delete หรือ deactivate — ไม่จำเป็นต้องใช้โทน warning/error
+  // primary เพราะไม่ใช่ action ที่ทำลายข้อมูล
   const color = theme.palette.primary.main;
 
   const [value, setValue] = useState("");
@@ -798,9 +794,7 @@ const ResetPasswordDialog = memo(function ResetPasswordDialog({
   );
 });
 
-/* ============================================================================
- * BulkActionDialog — state รหัสผ่านยืนยันตัวตนของ admin อยู่ภายในตัวมันเอง
- * ==========================================================================*/
+// BulkActionDialog
 const BulkActionDialog = memo(function BulkActionDialog({
   bulkAction,
   onClose,
@@ -979,9 +973,7 @@ const BulkActionDialog = memo(function BulkActionDialog({
   );
 });
 
-/* ============================================================================
- * SummaryCards
- * ==========================================================================*/
+// SummaryCards
 const SummaryCards = memo(function SummaryCards({ summary }) {
   const theme = useTheme();
   const radius = theme.shape.borderRadius + 4;
@@ -1132,9 +1124,7 @@ const SummaryCards = memo(function SummaryCards({ summary }) {
   );
 });
 
-/* ============================================================================
- * BulkActionBar — bulkRoleValue เก็บ local ในตัวเอง
- * ==========================================================================*/
+// BulkActionBar
 const BulkActionBar = memo(function BulkActionBar({
   selectedCount,
   selectedUsers,
@@ -1340,9 +1330,7 @@ const BulkActionBar = memo(function BulkActionBar({
   );
 });
 
-/* ============================================================================
- * SortableHeaderCell — เลิกก็อปวาง sx ของ TableSortLabel ซ้ำ 4 รอบ
- * ==========================================================================*/
+// SortableHeaderCell
 function SortableHeaderCell({ field, label, orderBy, order, onSort }) {
   return (
     <TableCell sortDirection={orderBy === field ? order : false}>
@@ -1375,9 +1363,7 @@ function SortableHeaderCell({ field, label, orderBy, order, onSort }) {
     </TableCell>
   );
 }
-/* ============================================================================
- * ส่วนย่อยของผู้ใช้ 1 ราย — ใช้ร่วมกันระหว่างแถวตาราง (จอ md ขึ้นไป) และการ์ด (จอเล็ก)
- * ==========================================================================*/
+// ส่วนย่อยของผู้ใช้ 1 ราย — ใช้ทั้งแถวตารางและการ์ด
 function UserIdentity({ user: u, isSelf }) {
   const { text } = useTheme().palette;
   return (
@@ -1683,9 +1669,7 @@ function RowCheckbox({ user: u, isSelf, isSelected, onToggleSelect }) {
   );
 }
 
-/* ============================================================================
- * UserRow — memoized ต่อแถว: toggle checkbox 1 แถว จะไม่ทำให้แถวอื่น re-render
- * ==========================================================================*/
+// UserRow — memo ต่อแถว
 const UserRow = memo(function UserRow({
   user,
   isSelf,
@@ -1777,9 +1761,7 @@ const UserRow = memo(function UserRow({
   );
 });
 
-/* ============================================================================
- * UserCard — ผู้ใช้ 1 รายแบบการ์ด สำหรับจอเล็ก (< md) แทนแถวตารางที่ต้องเลื่อนแนวนอน
- * ==========================================================================*/
+// UserCard — แทนแถวตารางบนจอเล็ก
 const UserCard = memo(function UserCard({
   user,
   isSelf,
@@ -1861,9 +1843,7 @@ const UserCard = memo(function UserCard({
   );
 });
 
-/* ============================================================================
- * UsersTable — ห่อด้วย memo ทั้งก้อน + คำนวณ stickyColors ในตัวเอง
- * ==========================================================================*/
+// UsersTable
 const UsersTable = memo(function UsersTable({
   users,
   loading,
@@ -1901,8 +1881,7 @@ const UsersTable = memo(function UsersTable({
     };
   }, [background.paper, primary.main, text.primary]);
 
-  // ต่ำกว่า lg: ตาราง (minWidth 900) กว้างกว่าพื้นที่เนื้อหาข้าง sidebar ต้องเลื่อนแนวนอน
-  // และคอลัมน์ "การจัดการ" ที่ sticky บังสถานะ — แสดงเป็นรายการการ์ดแทน
+  // ต่ำกว่า lg ตารางกว้างเกิน แสดงเป็นการ์ดแทน
   const isCompact = useMediaQuery(theme.breakpoints.down("lg"));
 
   return (
@@ -2158,9 +2137,7 @@ const UsersTable = memo(function UsersTable({
   );
 });
 
-/* ============================================================================
- * UserManagementSection — orchestrator
- * ==========================================================================*/
+// UserManagementSection
 export default function UserManagementSection() {
   const theme = useTheme();
   const { divider, text, background } = theme.palette;
@@ -2496,8 +2473,7 @@ export default function UserManagementSection() {
 
   return (
     <Box>
-      {/* ===== Header ===== */}
-      {/* จอ xs: ปุ่มเพิ่มผู้ใช้งานลงไปอยู่ใต้ชื่อหน้า เต็มความกว้าง */}
+      {/* จอ xs: ปุ่มเพิ่มผู้ใช้อยู่ใต้ชื่อหน้า */}
       <Stack
         sx={{
           mb: 2,

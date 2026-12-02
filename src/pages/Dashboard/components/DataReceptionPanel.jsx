@@ -1,9 +1,5 @@
-// สถานะการรับข้อมูลของสถานีหนึ่ง จัดกลุ่มตามอุปกรณ์ (Datastream → Sensor.name)
-// แสดงเฉพาะข้อเท็จจริงจาก FROST-Server: เวลาข้อมูลล่าสุด (phenomenonTime) และ
-// จำนวน Observation ในช่วงเวลาที่เลือก ($count) — ไม่มีสีสถานะ/เปอร์เซ็นต์/เกณฑ์ใด ๆ
-// เพราะ API ไม่มีค่าอ้างอิงให้ตัดสินว่า "ปกติ" หรือ "ผิดปกติ"
-// จัดกลุ่มด้วย Sensor.name ไม่ใช่ @iot.id เพราะใน FROST มี Sensor แยก entity ต่อ
-// Datastream แต่ชื่อซ้ำกันสำหรับอุปกรณ์ตัวเดียวกัน
+// การรับข้อมูลของสถานีแยกตามอุปกรณ์: เวลาล่าสุด + จำนวนในช่วงที่เลือก
+// ไม่ตัดสินปกติ/ผิดปกติ เพราะ API ไม่มีค่าอ้างอิง
 import { useMemo } from "react";
 import { alpha, useTheme } from "@mui/material/styles";
 import Box from "@mui/material/Box";
@@ -14,12 +10,7 @@ import SensorsRoundedIcon from "@mui/icons-material/SensorsRounded";
 
 import { useObservationCounts } from "../hooks/useObservationCounts";
 import { formatUtcLabel } from "../utils/insightSummary";
-
-const NO_SENSOR = "ไม่ระบุอุปกรณ์";
-
-function latestTimeOf(ds) {
-  return ds.Observations?.[0]?.phenomenonTime || null;
-}
+import { latestTimeOf, sensorNameOf } from "../utils/alertStatus";
 
 export default function DataReceptionPanel({ thing, from, to }) {
   const theme = useTheme();
@@ -37,7 +28,7 @@ export default function DataReceptionPanel({ thing, from, to }) {
   const groups = useMemo(() => {
     const map = new Map();
     datastreams.forEach((ds) => {
-      const key = ds.Sensor?.name || NO_SENSOR;
+      const key = sensorNameOf(ds);
       if (!map.has(key)) {
         map.set(key, {
           name: key,
@@ -49,7 +40,6 @@ export default function DataReceptionPanel({ thing, from, to }) {
     });
     return Array.from(map.values()).map((g) => ({
       ...g,
-      // ISO 8601 UTC เทียบแบบ string ได้ตรง
       latest:
         g.datastreams
           .map(latestTimeOf)

@@ -3,16 +3,10 @@ import { useMemo, useRef } from "react";
 import { useTheme } from "@mui/material/styles";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
-import * as HighchartsReactModule from "highcharts-react-official";
 
-import Highcharts, { EXPORTING_DEFAULTS } from "../utils/highchartsSetup";
+import Highcharts, { EXPORTING_DEFAULTS, HighchartsReact } from "../utils/highchartsSetup";
 import { groupDailyAverage } from "../utils/insightSummary";
 import ChartCardMenu from "./ChartCardMenu";
-
-const HighchartsReact =
-  HighchartsReactModule.default?.default ||
-  HighchartsReactModule.default ||
-  HighchartsReactModule;
 
 export default function BarChartCard({
   rows,

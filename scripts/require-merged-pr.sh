@@ -1,12 +1,7 @@
 #!/usr/bin/env bash
-# ขั้น RequirePR ของ cloudbuild.yaml — deploy ได้เฉพาะ commit ที่เกิดจากการ Squash and merge PR เข้า main
-# (ตั้ง repo ให้ merge ได้แบบ squash อย่างเดียว) · push ตรงเข้า main -> exit 1 ก่อน build ทุกขั้น
-# repo private บน GitHub Free ตั้ง branch protection ไม่ได้ จึงกันที่นี่แทน
+# ขั้น RequirePR: deploy เฉพาะ merge commit ของ PR เข้า main (GitHub Free ตั้ง branch protection ไม่ได้)
 # ใช้: bash scripts/require-merged-pr.sh <commit-sha> <owner/repo> <cloud build repository resource>
-#
-# token อ่าน repo อายุสั้นมาจาก GitHub App ของ Cloud Build connection (ไม่ต้องมี PAT) —
-# SA ของ trigger ต้องมี roles/cloudbuild.readTokenAccessor บน connection
-# (ดัดแปลงจาก gistda-gidea/air-quality-web)
+# token มาจาก Cloud Build connection — SA ต้องมี roles/cloudbuild.readTokenAccessor
 set -euo pipefail
 
 SHA="${1:?usage: require-merged-pr.sh <commit-sha> <owner/repo> <repository resource>}"
@@ -21,8 +16,7 @@ TOKEN=$(curl -sf -X POST -H "Authorization: Bearer $(gcloud auth print-access-to
   exit 1
 }
 
-# PR ที่ merge เข้า main แล้ว และ merge commit คือ commit นี้พอดี (commit ใน branch ของ PR ไม่นับ)
-# GitHub ผูก commit กับ PR ช้ากว่า push ได้หลายวินาที -> ลองซ้ำ
+# หา PR ที่ merge_commit_sha = commit นี้ — ลองซ้ำเพราะ GitHub ผูก PR ช้ากว่า push
 for _ in 1 2 3 4 5 6; do
   PR=$(curl -sf -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" \
     "https://api.github.com/repos/$REPO/commits/$SHA/pulls" | python3 -c '

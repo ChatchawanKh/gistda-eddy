@@ -29,9 +29,7 @@ const OPTIONS = [
   },
 ];
 
-// /settings/* — หน้าย่อย (account, manage-user) เปิดเป็นหน้าเต็ม
-// มีปุ่มย้อนกลับไปหน้ารายการตัวเลือก (/settings) — เฉพาะ admin
-// (user ทั่วไปมีแค่ account หน้าเดียว ไม่มีหน้ารายการให้ย้อนกลับ)
+// /settings/* — หน้าย่อยเต็มจอ ปุ่มย้อนกลับเฉพาะ admin (user มีหน้าเดียว)
 export default function SettingsLayout() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
@@ -55,8 +53,7 @@ export default function SettingsLayout() {
   );
 }
 
-// /settings — รายการตัวเลือกเรียงบน-ล่าง กดแล้วเปิดหน้านั้น
-// user ทั่วไปมีตัวเลือกเดียว -> ไปหน้า /settings/account ทันที
+// /settings — รายการตัวเลือก (user ไป /settings/account ทันที)
 export function SettingsMenu() {
   const theme = useTheme();
   const { primary, text, divider, background } = theme.palette;

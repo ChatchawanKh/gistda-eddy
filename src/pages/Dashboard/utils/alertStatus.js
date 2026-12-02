@@ -1,24 +1,19 @@
-// src/pages/Dashboard/utils/alertStatus.js
-// logic ของหน้าแจ้งเตือนคุณภาพข้อมูล — คำนวณจากข้อมูล FROST-Server ฝั่ง client ทั้งหมด
-// (ยังไม่มี backend เก็บ event) เกณฑ์มีแค่ "ไม่มีข้อมูลใหม่นานเท่าไร" ไม่ตัดสินค่าตรวจวัด
-//
-// จัดกลุ่มอุปกรณ์ด้วย Sensor.name เหมือน DataReceptionPanel — FROST มี Sensor แยก
-// entity ต่อ Datastream แต่ชื่อซ้ำกันสำหรับอุปกรณ์ตัวเดียวกัน
+// สถานะข้อมูลขาดของหน้าแจ้งเตือน — ดูแค่ว่าไม่มีข้อมูลใหม่นานเท่าไร ไม่ตัดสินค่าตรวจวัด
+// จัดกลุ่มอุปกรณ์ด้วย Sensor.name (FROST มี Sensor ซ้ำชื่อหนึ่ง entity ต่อ Datastream)
 
 export const STALE_HOURS = 24;
-export const CRITICAL_HOURS = 72;
+const CRITICAL_HOURS = 72;
 // ตัวแปรที่ค่าล่าสุดห่างกันไม่เกินนี้ ถือว่า "หยุดพร้อมกัน"
 const SAME_TIME_TOLERANCE_HOURS = 1;
 const HOUR_MS = 3600000;
 
-export const NO_SENSOR = "ไม่ระบุอุปกรณ์";
+const NO_SENSOR = "ไม่ระบุอุปกรณ์";
 
 export function sensorNameOf(ds) {
   return ds.Sensor?.name || NO_SENSOR;
 }
 
-// phenomenonTime อาจเป็น interval "start/end" — ใช้เวลาสิ้นสุด (= เวลาที่ได้ข้อมูลล่าสุด)
-// ไม่แปลงก่อน new Date("start/end") จะได้ NaN แล้วตัวแปรถูกนับเป็น "ปกติ" ผิด ๆ
+// phenomenonTime อาจเป็น interval "start/end" — ใช้เวลาสิ้นสุด (new Date ของ interval = NaN)
 export function phenomenonEnd(phenomenonTime) {
   if (!phenomenonTime) return null;
   return String(phenomenonTime).split("/").pop() || null;
@@ -63,13 +58,8 @@ function hoursSince(iso, now) {
   return iso ? (now - new Date(iso).getTime()) / HOUR_MS : Infinity;
 }
 
-// สถานะของสถานีหนึ่ง ณ เวลา now:
-// { id, name, level: "ok" | "warning" | "critical", hours, lastSeen,
-//   staleCount, total, cause: { kind, sensors }, sensors: [{ name, stale, items }] }
-// hours/lastSeen = ข้อมูลล่าสุดของตัวแปรที่ขาด (ตัวที่ใหม่ที่สุดในกลุ่มที่ขาด)
-// ตัวแปรที่ไม่เคยมีข้อมูลเลย (เช่นเซนเซอร์ที่ยังไม่เปิดใช้) ไม่นับ — ไม่งั้นสถานีจะเป็น
-// "ด่วน" ค้างตลอด (hours = Infinity) ตรงกับหน้า Dashboard ที่ซ่อนตัวแปรพวกนี้
-// (hasObservationData) total จึงเป็นจำนวนตัวแปรที่เคยมีข้อมูลเท่านั้น
+// { id, name, level: ok|warning|critical, hours, lastSeen, staleCount, total, cause, sensors }
+// hours/lastSeen = ตัวที่ใหม่ที่สุดในกลุ่มที่ขาด; ไม่นับตัวแปรที่ไม่เคยมีข้อมูล (ไม่งั้นด่วนค้างตลอด)
 export function buildStationStatus(thing, now) {
   const tracked = (thing.Datastreams || []).filter((ds) => latestTimeOf(ds));
   const items = tracked.map((ds) => {
@@ -121,10 +111,9 @@ export function buildStationStatus(thing, now) {
   };
 }
 
-// อนุมาน "น่าจะเสียตรงไหน" จากรูปแบบเวลาเท่านั้น — ไม่ใช่สถานะอุปกรณ์จริง
-//   station  = ทุกตัวแปรหยุดพร้อมกัน → การส่งข้อมูล/ไฟฟ้าของสถานี
-//   sensor   = หยุดยกอุปกรณ์ (ทุกตัวแปรของอุปกรณ์นั้น) แต่อุปกรณ์อื่นยังส่ง
-//   partial  = หยุดบางตัวแปร ไม่เข้ารูปแบบข้างบน
+// รูปแบบการหยุดจากเวลาเท่านั้น (ไม่ใช่สถานะอุปกรณ์จริง):
+//   station = ทุกตัวแปรหยุดพร้อมกัน, all = หยุดทุกตัวแต่ไม่พร้อมกัน,
+//   sensor = หยุดทั้งอุปกรณ์, partial = หยุดบางตัวแปร
 function inferCause(items, staleItems, sensors) {
   if (!staleItems.length) return { kind: "none", sensors: [] };
 
@@ -148,23 +137,20 @@ function inferCause(items, staleItems, sensors) {
 
 const LEVEL_RANK = { critical: 0, warning: 1, ok: 2 };
 
-// เรียงสถานีที่มีปัญหาก่อน (ด่วน → ควรตรวจสอบ) แล้วตามระยะเวลาที่ขาด
+// ด่วน → ควรตรวจสอบ → ปกติ แล้วตามระยะเวลาที่ขาด
 export function sortStations(stations) {
   return [...stations].sort(
     (a, b) => LEVEL_RANK[a.level] - LEVEL_RANK[b.level] || b.hours - a.hours,
   );
 }
 
-// จำนวนสถานีที่มีปัญหา — ใช้แสดง badge ที่เมนู
+// badge บนเมนู
 export function countAlertStations(things, now) {
   return (things || []).filter((t) => buildStationStatus(t, now).level !== "ok")
     .length;
 }
 
-// หาช่วงที่ไม่มีข้อมูลเกิน gapHours จากลำดับเวลา (ms เรียงจากเก่าไปใหม่)
-// ถ้าค่าสุดท้ายห่างจาก now เกินเกณฑ์ → ช่วงที่ยังไม่สิ้นสุด (end = null)
-// คืนค่า [{ start, end }] เป็น ms — start = เวลาข้อมูลสุดท้ายก่อนหยุด,
-// end = เวลาที่ข้อมูลกลับมา
+// ช่วงที่ขาดเกิน gapHours: [{ start, end }] (ms) — end = null คือยังไม่กลับมา
 export function findGaps(times, now, gapHours = STALE_HOURS) {
   const limit = gapHours * HOUR_MS;
   const gaps = [];
@@ -180,14 +166,12 @@ export function findGaps(times, now, gapHours = STALE_HOURS) {
   return gaps;
 }
 
-// รวมเวลาของหลายอุปกรณ์ (unique + เรียง) — ช่วงที่ขาดของชุดรวม =
-// ช่วงที่ทั้งสถานีไม่มีข้อมูลจากอุปกรณ์ไหนเลย
+// รวมเวลาทุกอุปกรณ์ — ช่วงที่ขาดของชุดรวม = ทั้งสถานีไม่มีข้อมูล
 export function mergeTimes(lists) {
   return Array.from(new Set(lists.flat())).sort((a, b) => a - b);
 }
 
-// ช่วงที่ขาดของอุปกรณ์ซึ่งอยู่ในช่วงที่ทั้งสถานีขาดอยู่แล้ว ไม่ต้องแสดงซ้ำ
-// เผื่อขอบ SAME_TIME_TOLERANCE เพราะค่าสุดท้ายของแต่ละอุปกรณ์อาจห่างกันหนึ่งรอบ
+// ช่วงของอุปกรณ์ที่อยู่ในช่วงของทั้งสถานีแล้ว ไม่ต้องแสดงซ้ำ (เผื่อขอบหนึ่งรอบ)
 export function isWithin(gap, outer) {
   const tol = SAME_TIME_TOLERANCE_HOURS * HOUR_MS;
   const gapEnd = gap.end ?? Infinity;

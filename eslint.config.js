@@ -7,7 +7,7 @@ import { defineConfig, globalIgnores } from 'eslint/config'
 export default defineConfig([
   globalIgnores(['dist']),
 
-  // ----- Frontend: src/ (React + browser) -----
+  // frontend
   {
     files: ['src/**/*.{js,jsx}'],
     extends: [
@@ -21,14 +21,14 @@ export default defineConfig([
     },
   },
 
-  // ----- Backend: server/auth/ (Node.js, ESM) -----
+  // backend (Node, ESM)
   {
     files: ['server/**/*.js'],
     extends: [js.configs.recommended],
     languageOptions: {
-      globals: globals.node,   // เพิ่ม process, __dirname, module, Buffer ฯลฯ
+      globals: globals.node,
       ecmaVersion: 'latest',
-      sourceType: 'module',    // เพราะ server/auth เขียนเป็น ESM (import/export)
+      sourceType: 'module',
     },
   },
 ])

@@ -1,17 +1,10 @@
-// src/pages/Dashboard/utils/reportExport.js
-// สร้างไฟล์ Summary Report ของสถานีหนึ่งในช่วงเวลาที่เลือก จากข้อมูลใน FROST
-// - .txt : รูปแบบเดียวกับไฟล์ EddyPro full output ของ FluxSuite (tab คั่น,
-//          แถว DATAH = ชื่อคอลัมน์, DATAU = หน่วย, DATA = ข้อมูล, ค่าว่าง = NaN)
-//          ผู้ใช้ที่เคยใช้ FluxSuite เปิดด้วยเครื่องมือเดิมได้
-// - .csv : comma คั่น แถวหัวเดียว (ชื่อคอลัมน์ [หน่วย]) ค่าว่าง = ช่องว่าง
-//          มี BOM ให้ Excel อ่านภาษาไทย/สัญลักษณ์ µ ถูก
-// ทั้งสองไฟล์มีแค่ตัวแปรที่ FROST มี (16 ตัว) ไม่ใช่ครบ 228 คอลัมน์ของ EddyPro
-// และค่าเป็นค่าตามที่ FROST เก็บ ไม่มีการปัด/แปลงหน่วย
+// Summary Report ของสถานีจาก FROST (ค่าดิบ ไม่แปลงหน่วย)
+//   .txt: รูปแบบ EddyPro full output (DATAH/DATAU/DATA, tab, NaN)
+//   .csv: หัวเดียว "ชื่อ [หน่วย]" + BOM ให้ Excel อ่านไทย/µ ได้
 
 import { frostFetchAll } from "../api/frostClient";
 
-// ชื่อคอลัมน์ของตัวแปร: ใช้ eddypro_column ถ้ามี (ตรงกับไฟล์ต้นทาง)
-// ไม่มีก็ใช้ชื่อ ObservedProperty/Datastream แทนช่องว่างด้วย _
+// ชื่อคอลัมน์: eddypro_column ถ้ามี ไม่งั้นใช้ชื่อตัวแปร
 function columnName(ds) {
   const col = ds.properties?.eddypro_column;
   if (col) return col;
@@ -20,9 +13,7 @@ function columnName(ds) {
     .replace(/\s+/g, "_");
 }
 
-// ดึง Observation ทั้งหมดในช่วง (ทุกหน้า) ของทุก Datastream แล้วรวมเป็นตาราง
-// แถวละ 1 เวลา — คืนค่า { columns, rows } โดย rows เรียงตามเวลา
-// rows[i] = { time: ISO string, values: { [datastreamId]: number } }
+// รวมทุก Datastream เป็นตารางแถวละ 1 เวลา: { columns, rows: [{ time, values: { [id]: number } }] }
 export async function fetchReportTable(thing, from, to, onProgress) {
   const datastreams = thing?.Datastreams || [];
   let done = 0;
@@ -60,8 +51,7 @@ export async function fetchReportTable(thing, from, to, onProgress) {
   return { columns, rows };
 }
 
-// แยก date/time จาก phenomenonTime ตามตัวเลขที่ FROST เก็บ (ส่วน UTC ของสตริง)
-// ไม่แปลง timezone — ดูประเด็นเวลาคลาด 7 ชั่วโมงใน docs/frost-data-issues.md
+// ตัวเลขตามสตริงของ FROST ไม่แปลง timezone
 function splitDateTime(iso) {
   const d = new Date(iso);
   const pad = (n) => String(n).padStart(2, "0");

@@ -1,8 +1,4 @@
-// ปุ่มเมนู 3 จุด (MoreVertRoundedIcon) ที่มุมขวาของหัวการ์ดกราฟทุกใบ
-// เปิดเมนู: ดูแบบเต็มจอ / ดาวน์โหลด PNG / ดาวน์โหลด CSV โดยเรียก Highcharts API
-// ผ่าน chartRef (ref ของ <HighchartsReact />) — style ปุ่ม/เมนูมาจาก
-// theme.custom.chartMenuButton + theme.custom.chartMenuPaper (Theme.jsx)
-// ให้ทุกกราฟหน้าตาเหมือนกัน
+// เมนู 3 จุดของการ์ดกราฟ: เต็มจอ / PNG / CSV ผ่าน chartRef
 import { useState } from "react";
 import IconButton from "@mui/material/IconButton";
 import Menu from "@mui/material/Menu";

@@ -1,7 +1,3 @@
-// src/pages/Dashboard/utils/formatters.js
-// ฟังก์ชันช่วยแปลง/จัดรูปแบบข้อมูลที่ได้จาก FROST-Server ให้ใช้กับ UI ได้ง่ายขึ้น
-
-// รวม Datastream ของทุกสถานีให้เป็น list เดียว ใช้กับหน้ากราฟ/แจ้งเตือน
 export function flattenDatastreams(things) {
   return things.flatMap((t) =>
     (t.Datastreams || []).map((ds) => ({
@@ -12,7 +8,7 @@ export function flattenDatastreams(things) {
   );
 }
 
-// แปลงเวลาล่าสุด (ISO string) เป็นข้อความ "N นาที/ชั่วโมง/วันที่แล้ว"
+// "N นาที/ชั่วโมง/วันที่แล้ว"
 export function timeAgoLabel(isoString) {
   if (!isoString) return "ไม่มีข้อมูล";
   const diffMs = Date.now() - new Date(isoString).getTime();
@@ -22,8 +18,7 @@ export function timeAgoLabel(isoString) {
   return `${Math.round(hours / 24)} วันที่แล้ว`;
 }
 
-// จัดรูปแบบค่าตรวจวัดสำหรับแสดงเป็นตัวเลขสั้น ๆ — ค่าน้อยกว่า 1 (เช่น CH4 flux
-// 0.00225) ใช้เลขนัยสำคัญ 3 ตัว ไม่งั้นจะปัดเหลือ 0 ค่าอื่นทศนิยมไม่เกิน 2 ตำแหน่ง
+// |ค่า| < 1 ใช้เลขนัยสำคัญ 3 ตัว (เช่น CH4 flux) ไม่งั้นปัดเหลือ 0; ค่าอื่นทศนิยม 2 ตำแหน่ง
 export function formatObservationValue(value) {
   const n = Number(value);
   if (value === null || value === undefined || !Number.isFinite(n)) {
@@ -35,9 +30,7 @@ export function formatObservationValue(value) {
   return n.toLocaleString("th-TH", { maximumFractionDigits: 2 });
 }
 
-// ช่วงเวลาที่มีข้อมูลของทุก Datastream รวมกัน จาก Datastream.phenomenonTime
-// (ISO 8601 interval "start/end" หรือเวลาเดียว) คืนค่า { min, max } เป็น Date
-// หรือ null ถ้าไม่มี Datastream ไหนระบุช่วงเวลาไว้
+// ช่วงที่มีข้อมูลรวมทุก Datastream: { min, max } (Date) หรือ null
 export function getDataTimeBounds(things) {
   let min = null;
   let max = null;
@@ -55,8 +48,6 @@ export function getDataTimeBounds(things) {
   return min && max ? { min, max } : null;
 }
 
-// ตรวจสอบว่า Datastream นี้เคยมี Observation บันทึกไว้บ้างหรือไม่ (ใช้กับการ
-// ปิด/เปิดปุ่มในหน้าภาพรวมสถานี เพื่อกันไม่ให้กดดูกราฟ/แถวที่ไม่มีข้อมูลจริง)
 export function hasObservationData(ds) {
   return Boolean(ds?.Observations?.[0]);
 }

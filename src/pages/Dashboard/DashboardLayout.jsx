@@ -25,9 +25,7 @@ import {
 // หน้าที่ใช้ ?station= ร่วมกัน — สลับไปมาผ่าน sidebar แล้วสถานีที่เลือกตามไปด้วย
 const STATION_PAGES = ["/dashboard", "/alerts"];
 
-// โครงหลักของทุกหน้าหลัง login (sidebar + พื้นที่เนื้อหา)
-// โหลด Things ครั้งเดียวที่นี่ แล้วส่งให้หน้าลูกผ่าน <Outlet context>
-// แต่ละหน้าอ่านด้วย useOutletContext() — สลับหน้าแล้วไม่ต้องโหลดใหม่
+// โครงหน้าหลัง login — โหลด Things ครั้งเดียวแล้วส่งให้หน้าลูกผ่าน Outlet context
 export default function DashboardLayout() {
   const theme = useTheme();
   const { primary, background, divider, text } = theme.palette;
@@ -73,13 +71,11 @@ export default function DashboardLayout() {
     // อยู่หน้านั้นแล้วไม่ต้องทำอะไร — ยกเว้นอยู่หน้าย่อย (เช่น /settings/account) ให้กลับหน้าหลักของเมนู
     if (pathname.replace(/\/+$/, "") === path) return;
 
-    // จำสถานีของหน้าที่กำลังจะออก (ds มีเฉพาะหน้า dashboard
-    // ออกจาก alerts ด้วยสถานีเดิมก็เก็บ ds เดิมไว้)
+    // จำสถานี/ds ของหน้าที่กำลังออก
     if (STATION_PAGES.includes(pathname)) {
       const station = searchParams.get("station") || "";
       const last = lastSelectionRef.current;
-      // หน้าแจ้งเตือนไม่มี "ทุกสถานี" (ไม่มี ?station= = ทุกสถานี) — ถ้าออกมาโดยยังไม่ได้
-      // เลือกสถานีใด ให้คง "ทุกสถานี" + ds เดิมของ Dashboard ไว้ ไม่งั้นกลับไปจะเด้งเป็นสถานีแรก
+      // ออกจากหน้าแจ้งเตือนโดยไม่ได้เลือกสถานี: คง "ทุกสถานี" + ds เดิมไว้
       const keepAllStations =
         pathname !== "/dashboard" && !station && last.station === ALL_STATIONS_ID;
       if (!keepAllStations) {
@@ -202,8 +198,7 @@ export default function DashboardLayout() {
         component="main"
         sx={{
           flex: 1,
-          // แยก px/pb/pt — ห้ามใช้ p แบบ responsive คู่กับ pt เพราะ p: { xs } ออกมาเป็น
-          // @media (min-width:0px) ที่ถูกวางหลัง pt ปกติ แล้ว padding จะทับ padding-top
+          // แยก px/pb/pt — p แบบ responsive จะทับ pt
           px: { xs: 2, md: 3 },
           pb: { xs: 2, md: 3 },
           // จอ < md: เว้นความสูงแถบบน (fixed) + ระยะปกติ 16px (breakpoint เดียวกับ isMobile)

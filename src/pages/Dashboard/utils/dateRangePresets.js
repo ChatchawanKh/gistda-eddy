@@ -1,11 +1,4 @@
-// src/pages/Dashboard/utils/dateRangePresets.js
-// สร้างช่วงเวลาสำเร็จรูป (preset) สำหรับ Date Range Picker ของ Dashboard
-//
-// สำคัญ: preset ทุกตัวคำนวณจาก "anchorDate" ที่ส่งเข้ามา ซึ่ง Dashboard.jsx จะส่ง
-// เป็น "วันที่ล่าสุดที่มีข้อมูลจริงในฐานข้อมูล" (Latest Available Data Date)
-// ไม่ใช่ new Date() ของเครื่องผู้ใช้ เพราะสถานีตรวจวัดอาจมีข้อมูลอัปเดตล่าช้า —
-// ถ้าอิงวันที่ปัจจุบันจริง preset อย่าง "วันนี้" หรือ "7 วันล่าสุด" อาจไม่มี
-// ข้อมูลให้เห็นเลยทั้งที่ระบบมีข้อมูลอยู่ (เพียงแต่เป็นของเมื่อวาน/สัปดาห์ก่อน)
+// preset ช่วงวันที่ (UTC) — นับจากวันที่มีข้อมูลล่าสุด ไม่ใช่วันนี้ เพราะข้อมูลอาจเข้าช้า
 export function startOfDayUTC(date) {
   const d = new Date(date);
   d.setUTCHours(0, 0, 0, 0);
@@ -22,9 +15,7 @@ function daysBefore(date, n) {
   return new Date(date.getTime() - n * 24 * 60 * 60 * 1000);
 }
 
-// ชุด preset แบบทางกลางระหว่าง FluxSuite กับการดูย้อนหลังยาว: "2 วันล่าสุด"
-// (ตรงกับหน้า Station Dashboard ของ FluxSuite) + 7 / 30 วัน ส่วน "ทั้งหมด" ต้องรู้
-// ช่วงที่มีข้อมูล จึงเพิ่มใน DateRangePickerModern.jsx
+// 2 วัน (ตาม FluxSuite) / 7 / 30 วัน — "ทั้งหมด" อยู่ใน DateRangePickerModern
 export function buildDatePresets(anchorDate) {
   const anchor = anchorDate ? new Date(anchorDate) : new Date();
   const today = startOfDayUTC(anchor);
@@ -33,7 +24,6 @@ export function buildDatePresets(anchorDate) {
   return [
     {
       key: "2d",
-      // ป้าย "ค่าเริ่มต้น" แสดงแยกใน DateRangePickerModern (เทียบกับ DEFAULT_PRESET_KEY)
       label: "2 วันล่าสุด",
       range: { from: daysBefore(today, 1).toISOString(), to },
     },
@@ -50,7 +40,6 @@ export function buildDatePresets(anchorDate) {
   ];
 }
 
-// ช่วงเวลาที่หน้า Dashboard ใช้ตอนเปิดครั้งแรก
 export const DEFAULT_PRESET_KEY = "2d";
 
 export function findPreset(anchorDate, key) {
@@ -59,8 +48,7 @@ export function findPreset(anchorDate, key) {
 
 const TOLERANCE_MS = 60 * 1000;
 
-// หา preset ที่ตรงกับช่วงเวลาปัจจุบันพอดี (เทียบทั้ง from และ to) — ถ้าไม่ตรง
-// กับ preset ไหนเลย แปลว่ากำลังอยู่ในโหมด "กำหนดเอง"
+// ไม่ตรง preset ไหน = "กำหนดเอง"
 export function matchPreset(presets, from, to) {
   if (!from || !to) return null;
   const match = presets.find(
@@ -73,8 +61,7 @@ export function matchPreset(presets, from, to) {
 
 export function formatRangeLabel(from, to) {
   if (!from || !to) return "เลือกช่วงเวลา";
-  // ช่วงเวลาเป็นขอบวันแบบ UTC — ต้องแสดงแบบ UTC ด้วย ไม่งั้นเวลาไทย (UTC+7)
-  // จะเห็นวันสิ้นสุด 23:59 UTC เป็นวันถัดไป
+  // แสดงแบบ UTC ไม่งั้น 23:59 UTC กลายเป็นวันถัดไปในเวลาไทย
   const opts = { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" };
   const fromLabel = new Date(from).toLocaleDateString("th-TH", opts);
   const toLabel = new Date(to).toLocaleDateString("th-TH", opts);

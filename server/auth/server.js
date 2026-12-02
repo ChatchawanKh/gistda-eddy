@@ -1,7 +1,5 @@
-// server/auth/server.js
-// จุดเริ่มต้นของ server
-//   dev       : npm run server (port 5000 แยกจาก Vite) — อ่านค่าจาก server/auth/.env
-//   Cloud Run : CMD ใน Dockerfile (PORT=8080, STATIC_DIR=dist -> เสิร์ฟหน้าเว็บด้วย)
+// จุดเริ่ม server — dev: port 5000, Cloud Run: PORT=8080 + เสิร์ฟ dist/ (STATIC_DIR)
+import 'dotenv/config'; // ต้องมาก่อน import อื่น — โหลด .env ครั้งเดียวให้ทุกโมดูล
 import app from './app.js';
 
 const PORT = process.env.PORT || 5000;

@@ -1,7 +1,6 @@
 # Deploy บน Google Cloud (Cloud Build -> Cloud Run)
 
-หน้าเว็บ + Auth API อยู่ใน **Cloud Run service เดียว** (`Dockerfile`) — origin เดียวกัน refresh cookie (`SameSite=Strict`) จึงใช้ได้
-ฐานข้อมูลคือ Cloud SQL `sensorthings_db` schema `eddy` (schema `public` เป็นของ FROST-Server ห้ามแตะ)
+หน้าเว็บ + API อยู่ใน Cloud Run service เดียว (`Dockerfile`) — ภาพรวมระบบดู [`production.md`](production.md)
 
 ```
 PR -> Squash and merge เข้า main -> Cloud Build trigger (cloudbuild.yaml)
@@ -19,8 +18,7 @@ PR -> Squash and merge เข้า main -> Cloud Build trigger (cloudbuild.yaml
 | SmokeTest | `scripts/smoke-test.sh` กับ URL ของ candidate — หน้าเว็บ, SPA fallback, bundle, asset 404, `/api/health`, 404/401 ของ API, boundary tile (เตือน) | ไม่ promote — ผู้ใช้ยังอยู่ revision เดิม |
 | Promote | traffic 100% -> revision ใหม่ | — |
 
-
-ทดสอบ smoke test กับเครื่องตัวเองได้: `npm run build` แล้ว `cd server/auth && PORT=8090 STATIC_DIR=../../dist node server.js` และ `bash scripts/smoke-test.sh http://localhost:8090`
+ทดสอบ smoke test บนเครื่อง: `npm run build` แล้ว `cd server/auth && PORT=8090 STATIC_DIR=../../dist node server.js` และ `bash scripts/smoke-test.sh http://localhost:8090`
 
 ## ตั้งค่าครั้งแรก
 
@@ -37,10 +35,9 @@ PR -> Squash and merge เข้า main -> Cloud Build trigger (cloudbuild.yaml
 | GitHub connection `eddy-github-conn` (asia-southeast1) | เชื่อมแล้ว — repository `ChatchawanKh-gistda-eddy` |
 | Trigger `gistda-eddy-main` (asia-southeast1) | push `^main$` -> `cloudbuild.yaml`, SA `cicd-deployer`, ข้าม `docs/**` และ `*.md` |
 
-ประหยัดค่าใช้จ่าย: Cloud Build ใช้เครื่อง default (e2-standard-2 อยู่ใน free tier 2,500 นาที/เดือน) ·
-Cloud Run `min-instances=0`, คิด CPU เฉพาะตอนมี request, ไม่ใช้ CPU boost · secret 3 ตัวอยู่ใน free tier (6 version)
+ค่าใช้จ่าย: Cloud Build เครื่อง default อยู่ใน free tier · Cloud Run `min-instances=0` คิด CPU เฉพาะตอนมี request · secret 3 ตัวอยู่ใน free tier
 
-คำสั่งด้านล่างคือสิ่งที่ทำไปแล้ว (เก็บไว้สำหรับตั้ง project ใหม่)
+คำสั่งที่ใช้ตั้งค่า (ทำไปแล้ว เก็บไว้สำหรับ project ใหม่):
 
 ```bash
 PROJECT=sensorthing-by-pattrawuth
@@ -96,18 +93,4 @@ gcloud builds triggers create github --name=gistda-eddy-main --region=$REGION \
 
 ## งานดูแล
 
-- **Rollback**: `gcloud run services update-traffic gistda-eddy --region=asia-southeast1 --to-revisions=<REVISION เดิม>=100`
-  (Cloud Run > gistda-eddy > Revisions ดูชื่อ revision) — deploy รอบถัดไปจะย้าย traffic ไป revision ใหม่ตามปกติ
-- **เปลี่ยนค่าลับ**: `gcloud secrets versions add EDDY_<NAME> --data-file=-` แล้ว deploy ใหม่ (ใช้ `:latest` ตอน deploy)
-- **Migration ฐานข้อมูล**: pipeline ไม่รันให้ — รันเองด้วย `SET search_path = eddy;` นำหน้า SQL
-- **Log**: Cloud Run > gistda-eddy > Logs — env ไม่ครบจะเห็น `[Config] ค่า environment ไม่ปลอดภัย` และ revision ไม่ขึ้น
-- **SMTP**: ยังไม่ได้ตั้ง — ลิงก์ reset password อยู่ใน Logs; ตั้งเมื่อไรให้เพิ่ม `SMTP_*` ใน env และ `SMTP_PASS` เป็น secret
-
-## ข้อจำกัด
-
-- **Memory 2Gi**: ชั้นขอบเขตการปกครองสร้างเส้นตอน runtime (~750 MB) และ cache ข้อมูล GISTDA (~150 MB) ใน `/tmp` ซึ่งนับเป็น RAM
-  instance ใหม่ตอบ tile แรกช้า ~10–30 วินาที — ลดเหลือ 512Mi–1Gi ได้เมื่อ `admin-boundary` รองรับ index ที่สร้างตอน build
-  (แบบ `scripts/build-boundary-index.mjs` ของ gistda-gidea/air-quality-web)
-- **Rate limit** นับใน memory ต่อ instance -> `_MAX_INSTANCES` ตั้งต่ำไว้ (2)
-- `admin-boundary` ติดตั้งจาก GitHub — lockfile เขียน `git+ssh://` ตามปกติของ npm ไม่ต้องแก้: npm โหลด repo public เป็น tarball ผ่าน HTTPS
-  และ `Dockerfile` ตั้ง git ให้ใช้ HTTPS แทน SSH เผื่อกรณีต้อง clone (เครื่อง build ไม่มี SSH key)
+Rollback, เปลี่ยนค่าลับ, migration, log และข้อจำกัดของระบบ ดู [`production.md`](production.md)

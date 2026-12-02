@@ -1,5 +1,4 @@
-// ดึง Observations ของ Datastream หนึ่งตัวภายในช่วงเวลา from/to (ISO string)
-// ใช้ร่วมกันโดยทุกกราฟใน Insight Dashboard เพื่อ query ตาม date range เดียวกัน
+// Observations ของ Datastream หนึ่งตัวในช่วง from/to
 import { useState, useEffect } from "react";
 import { frostFetch } from "../api/frostClient";
 

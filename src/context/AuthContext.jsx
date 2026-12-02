@@ -22,7 +22,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- restore session: setState เกิดหลัง await (async lifecycle ปกติ)
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- restore session หลัง await
     restoreSession();
   }, [restoreSession]);
 

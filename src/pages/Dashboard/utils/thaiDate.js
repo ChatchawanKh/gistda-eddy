@@ -1,10 +1,7 @@
-// src/pages/Dashboard/utils/thaiDate.js
-// แปลง/ตรวจสอบวันที่แบบ วว/ดด/ปปปป (ปี พ.ศ.) สำหรับช่องพิมพ์วันที่ของ Date Range Picker
-// ทุกฟังก์ชันทำงานแบบ UTC-based ให้ตรงกับ calendarGrid.js / dateRangePresets.js
+// วันที่ วว/ดด/ปปปป (พ.ศ.) ของช่องพิมพ์วันที่ — UTC เหมือน calendarGrid
 const BE_OFFSET = 543;
 
-// จัดรูปตัวเลขล้วน (สูงสุด 8 หลัก) เป็น "วว/ดด/ปปปป" — trailingSlash = เติม "/"
-// ทันทีที่พิมพ์วันหรือเดือนครบ 2 หลัก (ปิดตอนผู้ใช้กำลังลบ ไม่งั้นลบ "/" ไม่ออก)
+// ตัวเลข 8 หลัก -> "วว/ดด/ปปปป"; trailingSlash เติม "/" ทันที (ปิดตอนกำลังลบ)
 export function formatDateDigits(digits, trailingSlash = true) {
   const d = digits.slice(0, 8);
   let out = d.slice(0, 2);
@@ -13,8 +10,7 @@ export function formatDateDigits(digits, trailingSlash = true) {
   return out;
 }
 
-// แปลงข้อความที่ผู้ใช้พิมพ์/วางเป็นตัวเลขล้วน — วันหรือเดือนหลักเดียวที่ตามด้วยตัวคั่น
-// เติม 0 ให้ (เช่นพิมพ์ "1/" หรือวาง "1-3-2569" → "01032569")
+// ข้อความ -> ตัวเลขล้วน เติม 0 ให้วัน/เดือนหลักเดียว ("1-3-2569" → "01032569")
 export function normalizeDateInput(raw) {
   const segments = String(raw).split(/\D+/);
   return segments
@@ -25,8 +21,7 @@ export function normalizeDateInput(raw) {
     .slice(0, 8);
 }
 
-// "22/10/2569" → { date } เป็น Date เที่ยงคืน UTC
-// ถ้าไม่ครบหรือผิดรูปแบบคืน { date: null, error } (error = null ถ้ายังพิมพ์ไม่ครบ)
+// "22/10/2569" → { date } (เที่ยงคืน UTC) หรือ { date: null, error } (null = ยังพิมพ์ไม่ครบ)
 export function parseThaiDate(text) {
   const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(text || "").trim());
   if (!m) return { date: null, error: null };

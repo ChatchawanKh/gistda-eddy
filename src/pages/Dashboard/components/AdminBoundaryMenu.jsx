@@ -1,6 +1,4 @@
-// เมนู "ขอบเขตการปกครอง" บนแผนที่สถานี
-// สวิตช์หลักเปิด/ปิดทั้งชั้น + ชิปเลือกระดับ (จังหวัด/อำเภอ/ตำบล) + ความทึบแสงของระดับที่เปิด
-// ป้ายชื่อแสดงอัตโนมัติตามซูม — ทุกค่าอ่าน/เขียนผ่าน boundaryStore แล้ว AdminBoundaryLayer วาดตามเอง
+// เมนูขอบเขตการปกครอง: เปิด/ปิด, ระดับ, ความทึบ — อ่าน/เขียนผ่าน boundaryStore
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import IconButton from "@mui/material/IconButton";

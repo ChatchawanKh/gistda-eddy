@@ -1,14 +1,12 @@
-// Wind Rose Chart — polar stacked column (เข็มทิศ 16 ทิศ): ทิศทาง = มุม, ความเร็ว = สี
-// ต้องการ Datastream ความเร็วลม + ทิศทางลมของสถานีเดียวกัน (จับคู่ใน buildWindRoseMatrix)
+// Wind Rose: polar stacked column 16 ทิศ — ทิศทาง = มุม, ความเร็ว = สี
 import { useRef, useCallback, useEffect, useMemo } from "react";
 import { useTheme } from "@mui/material/styles";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import CircularProgress from "@mui/material/CircularProgress";
 import Alert from "@mui/material/Alert";
-import * as HighchartsReactModule from "highcharts-react-official";
 
-import Highcharts, { EXPORTING_DEFAULTS } from "../utils/highchartsSetup";
+import Highcharts, { EXPORTING_DEFAULTS, HighchartsReact } from "../utils/highchartsSetup";
 import { useObservationsRange } from "../hooks/useObservationsRange";
 import ChartCardMenu from "./ChartCardMenu";
 import {
@@ -18,11 +16,6 @@ import {
   speedBinLabel,
 } from "../utils/insightHelpers";
 
-const HighchartsReact =
-  HighchartsReactModule.default?.default ||
-  HighchartsReactModule.default ||
-  HighchartsReactModule;
-
 // ไล่สีจากฟ้าอ่อน (ลมเบา) ไปแดง (ลมแรง) ตามธรรมเนียม wind rose ทั่วไป
 const BIN_COLORS = ["#8ecae6", "#219ebc", "#ffb703", "#fb8500", "#d00000"];
 
@@ -30,13 +23,7 @@ export default function WindRoseChart({ speedDatastream, directionDatastream, fr
   const theme = useTheme();
   const { text, background, divider } = theme.palette;
 
-  // เปลี่ยนช่วงเวลาแล้วกราฟไม่ repaint จนกว่าจะ resize: เมื่อ fetch เสร็จเร็วพอ
-  // React batch loading->done เป็น commit เดียว กราฟไม่เคย unmount ทำให้
-  // highcharts-react-official ใช้ chart.update() ซึ่ง polar stacked column ไม่
-  // repaint ถูกต้อง — แก้ด้วย key ผูกกับ datastream + from/to บน Box ที่ห่อกราฟ
-  // (ดู JSX) ให้ React unmount/mount กราฟใหม่เสมอ
-  // ResizeObserver + reflow ด้านล่างเป็นตาข่ายนิรภัยกรณี container เปลี่ยนขนาด
-  // จากสาเหตุอื่น (เช่น sidebar ย่อ/ขยาย) หลังกราฟ mount แล้ว
+  // polar ไม่ repaint ด้วย chart.update() จึงใช้ key remount (ใน JSX) + reflow เมื่อกล่องเปลี่ยนขนาด
   const chartRef = useRef(null);
   const resizeObserverRef = useRef(null);
   const chartContainerRef = useCallback((node) => {
@@ -122,8 +109,7 @@ export default function WindRoseChart({ speedDatastream, directionDatastream, fr
       backgroundColor: "transparent",
       height: 360,
       style: { fontFamily: theme.typography.fontFamily },
-      // กราฟ polar ลากเมาส์เพื่อซูมไม่ได้ตามธรรมชาติ — ปิด default zoom ทั่วแอป
-      // (highchartsSetup.js) ไว้เฉพาะกราฟนี้ ไม่ให้ค้างสถานะเลือกพื้นที่
+      // polar ซูมไม่ได้ — ปิด zoom default
       zooming: { type: null },
     },
     title: { text: undefined },

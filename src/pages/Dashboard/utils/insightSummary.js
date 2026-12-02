@@ -1,10 +1,6 @@
-// src/pages/Dashboard/utils/insightSummary.js
-// ฟังก์ชันสรุปสถิติสำหรับ "Insight Summary" บนสุดของ Dashboard และสำหรับ
-// เตรียมข้อมูลให้กราฟ Bar/Heatmap ต่างจาก insightHelpers.js เดิมที่เจาะจง
-// เฉพาะเรื่อง wind rose อย่างเดียว จึงแยกไฟล์กัน
+// สถิติสรุปของ Dashboard และข้อมูลของกราฟ Bar/Heatmap
 
-// คำนวณ จำนวนข้อมูล / ค่าเฉลี่ย / สูงสุด / ต่ำสุด / แนวโน้ม จากชุด Observation
-// ของตัวแปรหนึ่งตัว (rows เรียงจากเก่า -> ใหม่ ตามที่ useObservationsRange คืนมา)
+// rows เรียงเก่า -> ใหม่
 export function summarizeObservations(rows) {
   const values = (rows || [])
     .map((r) => Number(r.result))
@@ -25,9 +21,7 @@ export function summarizeObservations(rows) {
   return { count: values.length, avg, max, min, first, last, trendPct, trendDirection };
 }
 
-// หาวันที่ล่าสุดที่ "มีข้อมูลจริง" ในระบบ (Latest Available Data Date) จาก
-// phenomenonTime ล่าสุดของทุก Datastream ทุกสถานี — ใช้แทนวันที่ปัจจุบันของ
-// เครื่องผู้ใช้ ตามข้อกำหนดของ Insight Dashboard
+// เวลาข้อมูลล่าสุดของทุกสถานี — ใช้แทน "วันนี้"
 export function findLatestAvailableDate(things) {
   const times = (things || [])
     .flatMap((t) => (t.Datastreams || []).map((ds) => ds.Observations?.[0]?.phenomenonTime))
@@ -41,7 +35,7 @@ const MONTHS_EN = [
   "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
 
-// จัดรูปแบบ "28 Jul 2026 15:00 UTC" ตามที่ requirement ระบุไว้เป๊ะ ๆ
+// "28 Jul 2026 15:00 UTC" ตาม requirement
 export function formatUtcLabel(isoString) {
   if (!isoString) return "ไม่มีข้อมูล";
   const d = new Date(isoString);
@@ -51,7 +45,7 @@ export function formatUtcLabel(isoString) {
   )}:${pad(d.getUTCMinutes())} UTC`;
 }
 
-// จัดกลุ่มข้อมูลเป็นค่าเฉลี่ยรายวัน (เรียงเก่า -> ใหม่) — ใช้กับ Bar/Column chart
+// ค่าเฉลี่ยรายวัน (Bar chart)
 export function groupDailyAverage(rows) {
   const byDay = new Map();
   (rows || []).forEach((r) => {
@@ -70,8 +64,7 @@ export function groupDailyAverage(rows) {
     }));
 }
 
-// จัดกลุ่มข้อมูลเป็นตาราง "วันในสัปดาห์ x ชั่วโมง" ค่าเฉลี่ย — ใช้กับ Heatmap
-// คืนค่ารูปแบบ [hourIndex, weekdayIndex, avgValue] ตามที่ Highcharts heatmap ต้องการ
+// ค่าเฉลี่ย วันในสัปดาห์ × ชั่วโมง: [hour, weekday, avg] (Heatmap)
 export function groupHourlyHeatmap(rows) {
   const buckets = new Map(); // key: "weekday-hour" -> values[]
   (rows || []).forEach((r) => {

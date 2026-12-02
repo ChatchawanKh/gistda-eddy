@@ -1,6 +1,4 @@
-// หน้าแจ้งเตือนคุณภาพข้อมูล — 1 การ์ดต่อสถานี (ไม่ใช่ 1 แถวต่อตัวแปร) พร้อมสาเหตุ
-// ที่น่าจะเป็นจากรูปแบบเวลา และแท็บประวัติช่วงที่ขาดข้อมูล
-// คำนวณฝั่ง client ทั้งหมด ดู utils/alertStatus.js
+// หน้าแจ้งเตือน: 1 การ์ดต่อสถานี + แท็บประวัติ (คำนวณใน utils/alertStatus.js)
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTheme } from "@mui/material/styles";
 import { useSearchParams } from "react-router-dom";
@@ -73,11 +71,12 @@ function getStatusConfig(theme, level) {
   };
 }
 
-// ข้อความสาเหตุที่น่าจะเป็น — อนุมานจากเวลา จึงใช้คำว่า "น่าจะ"
+// แสดงเฉพาะรูปแบบที่ผิดปกติ (null = ไม่แสดง)
 function causeText(cause) {
   switch (cause.kind) {
     case "station":
-      return "ทุกอุปกรณ์หยุดส่งพร้อมกัน — น่าจะเป็นที่การส่งข้อมูลหรือไฟฟ้าของสถานี";
+      // หยุดพร้อมกันเป็นปกติ (ไฟล์ EddyPro เดียวต่อรอบ) และการ์ดแสดงจำนวนที่ขาดอยู่แล้ว
+      return null;
     case "all":
       return "ทุกตัวแปรหยุดส่ง แต่หยุดไม่พร้อมกัน";
     case "sensor":
@@ -446,8 +445,7 @@ export default function AlertsView({ things, loading, error }) {
     [things, now]
   );
 
-  // ?station= ที่ไม่ตรงกับสถานีใด (ลิงก์เก่า, สถานีถูกลบ, "all" ของหน้า Dashboard)
-  // ถือเป็น "ทุกสถานี" — ไม่งั้นผลกรองว่างแล้วหน้าบอกว่า "ข้อมูลทำงานเป็นปกติ" ผิด ๆ
+  // ?station= ที่ไม่ตรงสถานีใด = ทุกสถานี (ไม่งั้นผลว่างแล้วขึ้นว่าปกติ)
   const stationValid = allStations.some((s) => s.id === stationParam);
   const selectedStationId = stationValid ? stationParam : "";
 
@@ -488,8 +486,7 @@ export default function AlertsView({ things, loading, error }) {
     </Box>
   );
 
-  // โหลดข้อมูลไม่สำเร็จ = ไม่รู้สถานะ — ห้ามแสดงสรุป/"ข้อมูลทำงานเป็นปกติ"
-  // เพราะ things ว่างจะถูกตีความว่าไม่มีสถานีไหนมีปัญหา
+  // โหลดไม่สำเร็จห้ามแสดงว่าปกติ
   if (error) {
     return (
       <Box sx={{ width: "100%" }}>

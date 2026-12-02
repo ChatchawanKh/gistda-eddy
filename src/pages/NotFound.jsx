@@ -11,8 +11,7 @@ import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import { DotLottieReact } from "@lottiefiles/dotlottie-react";
 import BrandLogo from "../components/BrandLogo";
 
-// ดาวเทียมจาก lottie.host (52e137f0…/1FZRAwrsiD.lottie) — ปรับสีโทนเขียวเดิมเป็นน้ำเงินของ theme แล้ว
-// ใช้เป็นไฟล์ asset แยก (?url) ไม่รวมเข้า bundle หลัก
+// ดาวเทียม (lottie.host ปรับสีตาม theme) — asset แยก ไม่รวมใน bundle
 import satelliteLottieUrl from "../assets/lotties/satellite.lottie?url";
 
 // ปิดการเคลื่อนไหวทั้งหน้าเมื่อผู้ใช้ตั้ง prefers-reduced-motion
@@ -124,8 +123,7 @@ export default function NotFound() {
     () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false,
   );
 
-  // history.state.idx มาจาก BrowserRouter — 0 = เปิดหน้านี้เป็นหน้าแรกของแท็บ
-  // ย้อนกลับไม่ได้ จึงพาไปหน้าหลักแทน
+  // idx 0 = หน้าแรกของแท็บ ย้อนกลับไม่ได้ จึงไปหน้าหลัก
   const goBack = () => {
     if ((window.history.state?.idx ?? 0) > 0) navigate(-1);
     else navigate("/", { replace: true });
@@ -214,8 +212,6 @@ export default function NotFound() {
             height: { xs: 180, sm: 210 },
             borderRadius: "50%",
             overflow: "hidden",
-            // bgcolor: alpha(primary.main, 0.06),
-            // border: `1px solid ${alpha(primary.main, 0.16)}`,
           }}
         >
           <DotLottieReact

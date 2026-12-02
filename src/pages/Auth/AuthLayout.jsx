@@ -17,8 +17,7 @@ export default function AuthLayout({ title, subtitle, children }) {
         position: "relative",
         overflow: "hidden",
         minHeight: "100vh",
-        // คอลัมน์: โลโก้ชิดด้านบนของหน้า / การ์ดอยู่กึ่งกลางพื้นที่ที่เหลือ
-        // (ไม่ใช้ position absolute — การ์ดยาวบนจอเล็กจะได้ไม่ทับโลโก้)
+        // โลโก้บนสุด การ์ดกลางพื้นที่ที่เหลือ (ไม่ใช้ absolute กันทับโลโก้บนจอเล็ก)
         display: "flex",
         flexDirection: "column",
         alignItems: "center",

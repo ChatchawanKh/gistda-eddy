@@ -9,7 +9,8 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "server": "npm run dev --prefix server/auth",
-    "dev:all": "concurrently -n FRONTEND,BACKEND -c blue,green \"npm run dev\" \"npm run server\""
+    "db:proxy": "cloud-sql-proxy sensorthing-by-pattrawuth:asia-southeast3:sensor-thing-db --port 5433 --gcloud-auth",
+    "dev:all": "concurrently -n DB,FRONTEND,BACKEND -c yellow,blue,green \"npm run db:proxy\" \"npm run dev\" \"npm run server\""
   },
   "//": "dependencies = สิ่งที่ server (server/auth) ใช้ตอนรันบน Cloud Run เท่านั้น — package ของหน้าเว็บอยู่ devDependencies เพราะ Vite bundle ลง dist/ ตอน build แล้ว (image runtime ตัด devDependencies ทิ้ง)",
   "dependencies": {
@@ -32,8 +33,6 @@
     "@maplibre/maplibre-gl-leaflet": "^0.1.4",
     "@mui/icons-material": "^9.2.0",
     "@mui/material": "^9.2.0",
-    "@types/react": "^19.2.17",
-    "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.3",
     "axios": "^1.18.1",
     "concurrently": "^10.0.4",

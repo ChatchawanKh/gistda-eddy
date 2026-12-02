@@ -1,10 +1,9 @@
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 
-export const APP_NAME = 'GISTDA Eddy';
+const APP_NAME = 'GISTDA Eddy';
 
-// ชื่อหน้าตาม route — แสดงใน tab ของเบราว์เซอร์เป็น "GISTDA Eddy | <ชื่อหน้า>"
-// ตั้งชื่อเป็นภาษาอังกฤษให้ตรงกับ path
+// ชื่อ tab: "GISTDA Eddy | <ชื่อหน้า>"
 const PAGE_TITLES = {
   '/': 'Dashboard', // redirect ไป /dashboard
   '/dashboard': 'Dashboard',

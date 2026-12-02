@@ -1,6 +1,4 @@
-// ปุ่ม "ดาวน์โหลดรายงาน" ในแถบตัวกรอง — เลือกได้ 2 รูปแบบ (.txt แบบ FluxSuite /
-// .csv) ใช้สถานีและช่วงเวลาที่เลือกอยู่ในแถบตัวกรอง ดึงข้อมูลครบทุกหน้าจาก FROST
-// (ไม่ติดเพดาน 3,000 จุดของกราฟ) ดู utils/reportExport.js
+// ดาวน์โหลดรายงาน .txt / .csv ของสถานีและช่วงที่เลือก (ครบทุกจุด) — utils/reportExport.js
 import { useState } from "react";
 import Button from "@mui/material/Button";
 import Menu from "@mui/material/Menu";

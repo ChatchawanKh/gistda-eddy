@@ -1,6 +1,4 @@
-// ปฏิทินเลือกวันเดียว (UTC-based) ตาม theme tokens — ใช้เป็นปฏิทินของช่อง
-// "เริ่มต้น" หรือ "สิ้นสุด" ทีละช่อง โดยแสดงแถบช่วงที่เลือกไว้ (rangeFrom–rangeTo) ให้เห็นบริบท
-// เดือนที่แสดง (viewMonth) ควบคุมจากภายนอก เพื่อให้กระโดดตามค่าที่พิมพ์ในช่องได้
+// ปฏิทินเลือกวันเดียว (UTC) แสดงช่วงที่เลือกไว้ — viewMonth ควบคุมจากภายนอก
 import { useTheme } from "@mui/material/styles";
 import Box from "@mui/material/Box";
 import IconButton from "@mui/material/IconButton";
@@ -32,8 +30,6 @@ const selectSx = {
   "& .MuiOutlinedInput-notchedOutline": { border: "none" },
 };
 
-// minDate/maxDate = วันแรก/วันสุดท้ายที่เลือกได้ (Date เที่ยงคืน UTC) — วันนอกช่วง
-// คลิกไม่ได้ และเลื่อนเดือนออกนอกช่วงไม่ได้
 export default function MiniDateCalendar({
   viewMonth,
   onViewMonthChange,

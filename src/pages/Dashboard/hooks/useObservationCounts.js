@@ -1,6 +1,4 @@
-// นับจำนวน Observation ของหลาย Datastream ภายในช่วงเวลา from/to (ISO string)
-// ใช้ $count ของ FROST-Server ($top=0 จึงไม่ดึงข้อมูลจริงมา) — คืนค่าเป็น
-// { [datastreamId]: count } ตัวไหน query ไม่สำเร็จจะไม่มี key นั้น
+// นับ Observation ในช่วง from/to ด้วย $count&$top=0 -> { [datastreamId]: count } (ตัวที่ล้มเหลวไม่มี key)
 import { useState, useEffect } from "react";
 import { frostFetch } from "../api/frostClient";
 
@@ -8,7 +6,7 @@ export function useObservationCounts(datastreamIds, from, to) {
   const [counts, setCounts] = useState({});
   const [fetching, setFetching] = useState(false);
   const [error, setError] = useState(null);
-  // join เป็น string ให้ dependency ของ effect คงที่ แม้ array ถูกสร้างใหม่ทุก render
+  // string ให้ dependency คงที่
   const idsKey = (datastreamIds || []).join(",");
 
   useEffect(() => {

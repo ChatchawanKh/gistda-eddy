@@ -67,14 +67,12 @@ import { MOBILE_TOPBAR_HEIGHT, ALL_STATIONS_ID } from "../Dashboard.constants";
 // ตัวเลือก "ทุกสถานี" ในช่องสถานี — ช่องค้นหาตัวแปรจะแสดงตัวแปรของทุกสถานี
 const ALL_STATIONS_OPTION = { "@iot.id": ALL_STATIONS_ID, name: "ทุกสถานี" };
 
-// ชื่อตัวแปรในช่องค้นหา: ใช้ Datastream.name ก่อน เพราะ ObservedProperty.name ซ้ำกัน
-// เมื่อสถานีมีเซนเซอร์ชนิดเดียวกันหลายตัว (เช่น Soil Temperature 1/2/3)
+// ใช้ Datastream.name ก่อน (ObservedProperty.name ซ้ำเมื่อมีเซนเซอร์ชนิดเดียวกันหลายตัว)
 function datastreamLabel(ds) {
   return ds.name || ds.ObservedProperty?.name || "";
 }
 
-// ชื่อสถานีแบบ pill — ใช้ในช่องค้นหาตัวแปร และหัวข้อตัวแปรหลัก
-// สีชุดเดียวกับป้าย "ค่าเริ่มต้น" ของ DateRangePickerModern (primary.main บน action.hover)
+// pill ชื่อสถานี
 function StationPill({ name, size = "medium" }) {
   const { palette } = useTheme();
   const small = size === "small";
@@ -131,13 +129,11 @@ export default function DashboardInsight({ things, loading, error }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedStationId = searchParams.get("station") || "";
   const selectedDatastreamId = searchParams.get("ds") || "";
-  // โหมด "ทุกสถานี": ช่องค้นหาตัวแปรแสดงทุกสถานี และสถานีที่แสดงรายละเอียด
-  // คือสถานีของตัวแปรที่เลือกอยู่
+  // "ทุกสถานี": ค้นหาตัวแปรได้ทุกสถานี แสดงสถานีของตัวแปรที่เลือก
   const isAllStations = selectedStationId === ALL_STATIONS_ID;
   // ขยายแผนที่ไปด้านข้าง (คอลัมน์แผนที่กว้างขึ้น เบียดคอลัมน์สรุปทางซ้าย)
   const [mapExpanded, setMapExpanded] = useState(false);
-  // หน่วยอุณหภูมิที่แสดง (ใช้ร่วมกันทั้งหน้า) — สลับด้วยปุ่ม ⇄ บนการ์ดกราฟอุณหภูมิ
-  // จำค่าไว้ในเบราว์เซอร์ของผู้ใช้ (ถ้าอ่าน/เขียน localStorage ไม่ได้ก็ใช้ K ตามต้นทาง)
+  // หน่วยอุณหภูมิของทั้งหน้า จำใน localStorage
   const [tempUnit, setTempUnit] = useState(() => {
     try {
       return localStorage.getItem("dashboard.tempUnit") === TEMP_UNITS.CELSIUS
@@ -166,9 +162,7 @@ export default function DashboardInsight({ things, loading, error }) {
     [things],
   );
 
-  // ช่องค้นหา/เลือกสถานีแต่งให้หน้าตาเหมือนปุ่มช่วงเวลา/ดาวน์โหลดในแถบเดียวกัน
-  // (พื้นขาว สูง 38px ตัวอักษร 13px สี text.secondary ไอคอนนำหน้า + ลูกศรลง)
-  // มุม/สีขอบ/hover/focus ยังมาจาก MuiOutlinedInput ใน Theme.jsx
+  // ให้เข้าชุดกับปุ่มช่วงเวลา/ดาวน์โหลดในแถบเดียวกัน
   const filterFieldSx = {
     "& .MuiOutlinedInput-root": {
       height: theme.custom.filterControlHeight,
@@ -187,8 +181,7 @@ export default function DashboardInsight({ things, loading, error }) {
   };
   const filterIconSx = { fontSize: 18, color: text.secondary, ml: 0.5, mr: 0.5 };
 
-  // ช่วงเวลากลางของทั้งหน้า — default "2 วันล่าสุด" (ตาม FluxSuite) จาก latestAvailableDate
-  // ตั้งครั้งเดียวหลังรู้ค่านั้น เพื่อไม่ override ช่วงเวลาที่ผู้ใช้เลือกเองภายหลัง
+  // ช่วงเวลาของทั้งหน้า — ตั้ง default ครั้งเดียวหลังรู้ latestAvailableDate
   const [range, setRange] = useState(
     () => findPreset(new Date(), DEFAULT_PRESET_KEY).range,
   );
@@ -206,9 +199,7 @@ export default function DashboardInsight({ things, loading, error }) {
       if (id) next.set("station", id);
       else next.delete("station");
 
-      // ไม่ลบ ds ที่นี่ — effect ด้านล่างตรวจเองว่า ds ยังอยู่ในสถานีใหม่ไหม
-      // (ไม่อยู่ก็เลือกตัวแรกให้) ทำให้สลับระหว่าง "ทุกสถานี" กับสถานีของตัวแปร
-      // ที่ดูอยู่ได้โดยไม่เสียตัวแปรเดิม
+      // ไม่ลบ ds — effect ด้านล่างตรวจเองว่ายังอยู่ในสถานีใหม่ไหม
       setSearchParams(next, { replace: true });
     },
     [searchParams, setSearchParams],
@@ -248,9 +239,7 @@ export default function DashboardInsight({ things, loading, error }) {
     if (!valid) handleSelectStation(String(things[0]["@iot.id"]));
   }, [things, selectedStationId, handleSelectStation]);
 
-  // เปลี่ยนสถานีแล้วถ้าตัวแปรใน URL ไม่ valid ให้ default ไปตัวแปรแรกของสถานีนั้น
-  // โหมด "ทุกสถานี" ใช้ตัวแปรแรกของสถานีแรกตามลำดับในรายการ (ไม่ปล่อยหน้าว่าง)
-  // — dsList เรียงตามสถานีอยู่แล้ว ถ้าสถานีแรกไม่มีข้อมูลเลยจะได้สถานีถัดไปที่มี
+  // ds ไม่ valid -> ใช้ตัวแปรแรกที่มีข้อมูล
   useEffect(() => {
     if (!selectedStationId) return;
     const isAll = selectedStationId === ALL_STATIONS_ID;
@@ -272,10 +261,7 @@ export default function DashboardInsight({ things, loading, error }) {
   }, [selectedStationId, things.length]);
 
   const datastreams = flattenDatastreams(things);
-  // ตัวเลือกของช่องค้นหาตัวแปร — แสดงตามตัวกรองสถานี ("ทุกสถานี" = ทั้งหมด)
-  // เฉพาะตัวแปรที่มีข้อมูล + ตัวแปรที่เลือกอยู่เสมอ (แม้ไม่มีข้อมูล เช่นมาจากลิงก์เก่า
-  // หรือเลือกจากรายการตัวแปรของสถานี) ไม่งั้นช่องค้นหาว่างทั้งที่กราฟแสดงตัวแปรนั้นอยู่
-  // — กรองจาก datastreams ตามลำดับเดิม groupBy ตามสถานีจึงยังต่อเนื่อง
+  // ตัวแปรที่มีข้อมูล + ตัวที่เลือกอยู่เสมอ (ไม่งั้นช่องค้นหาว่างทั้งที่กราฟแสดงอยู่)
   const searchableDatastreams = datastreams.filter(
     (ds) =>
       (isAllStations || String(ds.thingId) === String(selectedStationId)) &&
@@ -301,16 +287,13 @@ export default function DashboardInsight({ things, loading, error }) {
       )
     : filterThing;
   const stationDatastreams = selectedThing?.Datastreams || [];
-  // ช่วงเวลาที่มีข้อมูลของสถานีที่เลือก จาก Datastream.phenomenonTime (FROST คำนวณจาก
-  // Observation จริง) — จำกัดวันที่ที่เลือกได้ใน Date Range Picker
+  // จำกัดวันที่ที่เลือกได้
   const dataBounds = getDataTimeBounds(selectedThing ? [selectedThing] : things);
   const primaryDatastream = stationDatastreams.find(
     (ds) => String(ds["@iot.id"]) === String(selectedDatastreamId),
   );
 
-  // ตัวแปรลม (ถ้ามี) — ใช้ทำ Wind Rose และตัดออกจากรายการ "กราฟย่อยอื่น ๆ"
-  // หาจาก properties.eddypro_column เป็นหลัก ใช้การจับคำในชื่อเฉพาะสถานีที่ไม่มี
-  // eddypro_column เลย (เช่นสถานีในอนาคตที่ไม่ได้นำเข้าจาก EddyPro)
+  // ตัวแปรลมสำหรับ Wind Rose — จับคำในชื่อเฉพาะสถานีที่ไม่มี eddypro_column
   const stationHasEddyproColumns = stationDatastreams.some(
     (ds) => ds.properties?.eddypro_column,
   );
@@ -322,16 +305,14 @@ export default function DashboardInsight({ things, loading, error }) {
     : findDatastreamByKeywords(stationDatastreams, WIND_DIRECTION_KEYWORDS);
   const hasWind = Boolean(speedDatastream || directionDatastream);
 
-  // ตัวแปรที่เหลือ (small multiples) — ไม่รวมตัวแปรหลักและทิศทางลม (ไปอยู่ใน
-  // wind rose แล้ว) เพื่อไม่ให้ซ้ำกับกราฟหลักด้านบน
+  // small multiples — ไม่รวมตัวแปรหลักและทิศทางลม
   const otherDatastreams = stationDatastreams.filter(
     (ds) =>
       String(ds["@iot.id"]) !== String(primaryDatastream?.["@iot.id"]) &&
       String(ds["@iot.id"]) !== String(directionDatastream?.["@iot.id"]),
   );
 
-  // ดึงข้อมูลของตัวแปรหลักตามช่วงเวลากลาง — ใช้ทั้งกับ Insight Summary,
-  // Time Series, Bar chart รายวัน และ Heatmap รายชั่วโมง (query ครั้งเดียวใช้ร่วมกัน)
+  // query ครั้งเดียวใช้ทั้ง Summary, Time Series, Bar และ Heatmap
   const {
     rows: primaryRows,
     fetching: primaryFetching,
@@ -342,12 +323,10 @@ export default function DashboardInsight({ things, loading, error }) {
     range.to,
   );
 
-  // แปลงหน่วยอุณหภูมิก่อนสรุป/ส่งเข้ากราฟ — สถิติทุกตัว (รวม % แนวโน้ม) คำนวณ
-  // จากค่าที่แสดงจริง เพราะ % เปลี่ยนแปลงของ K กับ °C ไม่เท่ากัน
+  // แปลงหน่วยก่อนสรุป เพราะ % แนวโน้มของ K กับ °C ไม่เท่ากัน
   const primarySourceUnit = primaryDatastream?.unitOfMeasurement?.symbol || "";
   const primaryUnit = displayTempUnit(primarySourceUnit, tempUnit);
-  // ไม่ใช้ useMemo: React Compiler memoize ให้เอง (และ useMemo ตรงนี้ถูกข้าม
-  // เพราะ primarySourceUnit มาจาก object ของ things) — ข้อมูลไม่เกิน 3,000 จุด
+  // ไม่ใช้ useMemo — ข้อมูลไม่เกิน 3,000 จุด
   const primaryRowsDisplay = convertTempRows(
     primaryRows,
     primarySourceUnit,
@@ -387,8 +366,7 @@ export default function DashboardInsight({ things, loading, error }) {
     },
   ];
 
-  // เลื่อนไปส่วน "ตัวแปรอื่น" โดยเว้นที่ให้แถบ sticky ด้านบน — ความสูงแถบต่างกัน
-  // ตามขนาดจอ (และแถบบนของมือถือ) จึงวัดจริงตอนกด แทนการกำหนดค่าตายตัว
+  // วัดความสูงแถบ sticky ตอนกด (ต่างกันตามขนาดจอ)
   const scrollToOtherDatastreams = () => {
     const el = document.getElementById("other-datastreams");
     if (!el) return;
@@ -427,9 +405,7 @@ export default function DashboardInsight({ things, loading, error }) {
     </Box>
   );
 
-  // ตัวกรองหลัก — ค้นหาตัวแปร / เลือกสถานี / ช่วงเวลา / ดาวน์โหลด
-  // ควบคุมทุกกราฟและ Insight Summary ในหน้านี้พร้อมกันแบบ real-time
-  // จอ sm ขึ้นไปวางเป็นแถวในแถบ sticky ส่วนจอ xs อยู่ใน Drawer ด้านล่าง (เรียงแนวตั้ง)
+  // ตัวกรองของทั้งหน้า — แถบ sticky (sm+) หรือ Drawer (xs)
   const filterControls = (
     <>
       <Autocomplete
@@ -444,8 +420,7 @@ export default function DashboardInsight({ things, loading, error }) {
         isOptionEqualToValue={(a, b) => a["@iot.id"] === b["@iot.id"]}
         filterOptions={filterDatastreamOptions}
         groupBy={isAllStations ? (ds) => ds.thingName : undefined}
-        // โหมด "ทุกสถานี": แต่ละสถานีเป็น section — หัวข้อชื่อสถานี + เว้นที่ว่าง
-        // และเส้นคั่นระหว่างสถานี (หัวข้อ sticky ระหว่างเลื่อน จึงต้องมีพื้นทึบ)
+        // "ทุกสถานี": จัดกลุ่มตามสถานี หัวข้อ sticky ต้องมีพื้นทึบ
         renderGroup={(params) => (
           <Box
             component="li"
@@ -509,8 +484,7 @@ export default function DashboardInsight({ things, loading, error }) {
               isAllStations ? "ค้นหาตัวแปร/สาร (ทุกสถานี)" : "ค้นหาตัวแปร/สาร"
             }
             placeholder="พิมพ์ชื่อตัวแปรหรือสารที่ต้องการดู"
-            // MUI 9: Autocomplete ส่ง props ของ input มาใน params.slotProps.input
-            // (ไม่ใช่ InputProps แบบเดิม) — ต้อง merge ที่นี่ ไม่งั้น ref/endAdornment หาย
+            // MUI 9 ส่ง props มาใน slotProps.input — ต้อง merge ไม่งั้น ref/endAdornment หาย
             slotProps={{
               ...params.slotProps,
               input: {
@@ -972,8 +946,7 @@ export default function DashboardInsight({ things, loading, error }) {
 
               {/* โซนตัวแปรอื่น ๆ (small multiples) — ข้อมูลรอง ไม่มีกรอบไฮไลต์ */}
               {otherDatastreams.length > 0 && (
-                // id = ปลายทางของ pill "คลิกการ์ดตัวแปรอื่น..." ด้านบน
-                // scrollMarginTop (กันหัวข้อไปอยู่ใต้แถบ sticky) ตั้งตอนกดใน scrollToOtherDatastreams
+                // ปลายทางของ scrollToOtherDatastreams
                 <Box id="other-datastreams" sx={{ mb: 3 }}>
                   <Box
                     sx={{

@@ -1,5 +1,4 @@
-// กรอบ popup ของหมุดสถานี (ใส่ใน sx ของกล่องที่ครอบแผนที่) — แทนกรอบขาวมุมโค้งเดิมของ Leaflet
-// เนื้อหาข้างในอยู่ที่ components/StationPopup.jsx
+// สไตล์กรอบ popup ของ Leaflet (ใส่ใน sx ของกล่องแผนที่) — เนื้อหาอยู่ใน StationPopup.jsx
 import { alpha } from "@mui/material/styles";
 
 export const STATION_POPUP_CLASS = "station-popup";
@@ -17,8 +16,7 @@ export const stationPopupSx = (theme) => ({
     fontFamily: theme.typography.fontFamily,
     lineHeight: 1.4,
   },
-  // Leaflet ใส่ .leaflet-popup-content p { margin: 1.3em 0 } ซึ่งชนะ margin 0 ของ Typography (<p>)
-  // ทำให้ทุกบรรทัดห่างกันมากจนเนื้อหาล้นกรอบ
+  // ทับ margin 1.3em ของ Leaflet ที่ชนะ Typography
   [`& .${STATION_POPUP_CLASS} .leaflet-popup-content p`]: {
     m: 0,
   },

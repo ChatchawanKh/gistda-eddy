@@ -1,10 +1,9 @@
-// server/auth/controllers/user.controller.js
-// จัดการผู้ใช้งานทั้งหมด — เข้าถึงได้เฉพาะ role admin (บังคับผ่าน checkRole('admin') ใน routes)
+// จัดการผู้ใช้ — admin เท่านั้น (checkRole ใน routes)
 import pool from '../db/pool.js';
-import { hashPassword, comparePassword  } from '../utils/password.js';
+import { hashPassword, comparePassword, validatePassword } from '../utils/password.js';
 import { isAllowedEmail } from '../utils/emailDomain.js';
 
-/** GET /api/users — รายชื่อผู้ใช้งานทั้งหมด */
+// GET /api/users
 export async function listUsers(req, res) {
   try {
     const result = await pool.query(
@@ -21,7 +20,7 @@ export async function listUsers(req, res) {
   }
 }
 
-/** POST /api/users — เพิ่มผู้ใช้งานใหม่ (Admin เท่านั้น กำหนด role ได้ตอนสร้าง) */
+// POST /api/users
 export async function createUser(req, res) {
   const { email, password, full_name, role_name } = req.body;
 
@@ -32,6 +31,10 @@ export async function createUser(req, res) {
     return res.status(400).json({
       message: `ระบบอนุญาตเฉพาะอีเมลโดเมน @${process.env.ALLOWED_EMAIL_DOMAIN} เท่านั้น`,
     });
+  }
+  const passwordErrors = validatePassword(password, email);
+  if (passwordErrors.length > 0) {
+    return res.status(400).json({ message: passwordErrors.join(', '), errors: passwordErrors });
   }
 
   const client = await pool.connect();
@@ -69,13 +72,12 @@ export async function createUser(req, res) {
   }
 }
 
-/** PATCH /api/users/:id/role — เปลี่ยนสิทธิ์ผู้ใช้งาน */
+// PATCH /api/users/:id/role
 export async function updateUserRole(req, res) {
   const { id } = req.params;
   const { role_name } = req.body;
 
-  // กัน admin เปลี่ยนสิทธิ์ของตัวเอง (ป้องกันกดพลาดจนหลุดจาก admin โดยไม่ได้ตั้งใจ)
-  // ต้องให้ admin ท่านอื่นเป็นคนเปลี่ยนสิทธิ์ให้เท่านั้น
+  // ห้ามเปลี่ยนสิทธิ์ตัวเอง กันหลุดจาก admin โดยไม่ตั้งใจ
   if (req.user.user_id === id) {
     return res.status(403).json({
       message: 'ไม่สามารถเปลี่ยนสิทธิ์ของตัวเองได้ กรุณาให้ผู้ดูแลระบบท่านอื่นเปลี่ยนสิทธิ์ให้',
@@ -111,7 +113,7 @@ export async function updateUserRole(req, res) {
   }
 }
 
-/** PATCH /api/users/:id/approve — Admin อนุมัติผู้ใช้งานที่สมัครเองผ่านหน้า Login (ข้อ 5.7.2) */
+// PATCH /api/users/:id/approve (ข้อ 5.7.2)
 export async function approveUser(req, res) {
   const { id } = req.params;
 
@@ -138,7 +140,7 @@ export async function approveUser(req, res) {
   }
 }
 
-/** PATCH /api/users/:id/status — เปิด/ปิดการใช้งานบัญชี (ระงับสิทธิ์ชั่วคราว) */
+// PATCH /api/users/:id/status — เปิด/ระงับบัญชี
 export async function updateUserStatus(req, res) {
   const { id } = req.params;
   const { is_active } = req.body;
@@ -166,16 +168,21 @@ export async function updateUserStatus(req, res) {
   }
 }
 
-/** PATCH /api/users/:id/reset-password — Admin ตั้งรหัสผ่านใหม่ให้ user โดยตรง (ไม่ต้องผ่าน token/อีเมล) */
+// PATCH /api/users/:id/reset-password — admin ตั้งรหัสให้โดยตรง
 export async function adminResetPassword(req, res) {
   const { id } = req.params;
   const { newPassword } = req.body;
 
-  if (!newPassword || newPassword.length < 8) {
-    return res.status(400).json({ message: 'รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร' });
-  }
-
   try {
+    const target = await pool.query('SELECT email FROM users WHERE user_id = $1', [id]);
+    if (target.rows.length === 0) {
+      return res.status(404).json({ message: 'ไม่พบผู้ใช้งาน' });
+    }
+    const passwordErrors = validatePassword(newPassword, target.rows[0].email);
+    if (passwordErrors.length > 0) {
+      return res.status(400).json({ message: passwordErrors.join(', '), errors: passwordErrors });
+    }
+
     const passwordHash = await hashPassword(newPassword);
     const result = await pool.query(
       `UPDATE users SET password_hash = $1 WHERE user_id = $2
@@ -187,7 +194,7 @@ export async function adminResetPassword(req, res) {
       return res.status(404).json({ message: 'ไม่พบผู้ใช้งาน' });
     }
 
-    // เพิกถอน refresh token เดิมทั้งหมด -> บังคับให้ user คนนี้ login ใหม่ด้วยรหัสผ่านใหม่
+    // บังคับ login ใหม่
     await pool.query('UPDATE refresh_tokens SET revoked = TRUE WHERE user_id = $1', [id]);
 
     await pool.query(
@@ -203,7 +210,7 @@ export async function adminResetPassword(req, res) {
   }
 }
 
-/** DELETE /api/users/:id — ลบผู้ใช้งาน (Admin เท่านั้น) */
+// DELETE /api/users/:id
 export async function deleteUser(req, res) {
   const { id } = req.params;
 
@@ -230,7 +237,7 @@ export async function deleteUser(req, res) {
   }
 }
 
-/** POST /api/users/bulk-delete — ลบผู้ใช้งานหลายรายการพร้อมกัน */
+// POST /api/users/bulk-delete
 export async function bulkDeleteUsers(req, res) {
   const { user_ids, password } = req.body;
 
@@ -275,7 +282,7 @@ export async function bulkDeleteUsers(req, res) {
   }
 }
 
-/** PATCH /api/users/bulk-status — เปิด/ปิดการใช้งานบัญชีหลายรายการพร้อมกัน */
+// PATCH /api/users/bulk-status
 export async function bulkUpdateStatus(req, res) {
   const { user_ids, is_active, password } = req.body;
 
@@ -320,7 +327,7 @@ export async function bulkUpdateStatus(req, res) {
   }
 }
 
-/** PATCH /api/users/bulk-role — เปลี่ยนสิทธิ์ผู้ใช้งานหลายรายการพร้อมกัน */
+// PATCH /api/users/bulk-role
 export async function bulkUpdateRole(req, res) {
   const { user_ids, role_name, password } = req.body;
 
@@ -333,8 +340,7 @@ export async function bulkUpdateRole(req, res) {
   if (!password) {
     return res.status(400).json({ message: 'กรุณากรอกรหัสผ่านเพื่อยืนยัน' });
   }
-  // กัน admin เปลี่ยนสิทธิ์ของตัวเอง — เหมือนกับ updateUserRole เดี่ยว ๆ
-  // ป้องกันกดพลาดจนหลุดจาก admin โดยไม่ได้ตั้งใจ ต้องให้ admin ท่านอื่นเปลี่ยนให้เท่านั้น
+  // ห้ามเปลี่ยนสิทธิ์ตัวเอง (เหมือน updateUserRole)
   if (user_ids.includes(req.user.user_id)) {
     return res.status(400).json({ message: 'ไม่สามารถเปลี่ยนสิทธิ์ของตนเองได้' });
   }

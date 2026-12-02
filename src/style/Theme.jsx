@@ -49,8 +49,7 @@ const SHADOW_MD = '0 4px 12px rgba(15, 23, 42, 0.08), 0 2px 4px rgba(15, 23, 42,
 const SHADOW_LG = '0 12px 28px rgba(15, 23, 42, 0.10), 0 4px 10px rgba(15, 23, 42, 0.05)';
 const SHADOW_XL = '0 24px 48px rgba(15, 23, 42, 0.14), 0 8px 16px rgba(15, 23, 42, 0.06)';
 
-// A soft, layered elevation ramp so MUI's `elevation` prop stays consistent
-// with the "soft shadow" enterprise look instead of the default hard shadows.
+// เงานุ่มแทนเงา default ของ MUI
 const buildShadows = () => {
   const base = [
     'none',
@@ -82,9 +81,6 @@ const buildShadows = () => {
   return base;
 };
 
-// ---------------------------------------------------------------------------
-// Theme
-// ---------------------------------------------------------------------------
 const theme = createTheme({
   palette: {
     mode: 'light',
@@ -130,16 +126,13 @@ const theme = createTheme({
 
   shadows: buildShadows(),
 
-  // ---------------------------------------------------------------------------
-  // Custom tokens (นอกเหนือจาก MUI spec) — ใช้ร่วมกันทั่วแอป
-  // ---------------------------------------------------------------------------
+  // token เพิ่มเติมของแอป
   custom: {
     // มุมโค้งขององค์ประกอบย่อยในการ์ด (icon badge, ป้ายเล็ก) — เท่ากับ MuiChip
     radiusSm: 8,
     // ความสูงร่วมของทุกช่อง/ปุ่มในแถบตัวกรองของ Dashboard
     filterControlHeight: 38,
-    // กล่องการ์ดของหน้า Dashboard (การ์ดกราฟ / แผนที่ / แถบค้นหา ฯลฯ) ให้หน้าตา
-    // ตรงกับ MuiCard ด้านล่าง: ขอบ GRAY[200] + มุม RADIUS + เงา SHADOW_SM
+    // กล่องการ์ดของ Dashboard ให้เหมือน MuiCard
     card: {
       backgroundColor: '#FFFFFF',
       border: `1px solid ${GRAY[200]}`,
@@ -166,8 +159,7 @@ const theme = createTheme({
       borderRadius: '8px',
       boxShadow: SHADOW_MD,
     },
-    // ปุ่มเมนู 3 จุด (MoreVertRoundedIcon) ที่มุมขวาของหัวการ์ดกราฟทุกใบ
-    // ทุกกราฟใช้ style ก้อนเดียวกันนี้ (BarChart / Heatmap / WindRose / RangedChart)
+    // ปุ่มเมนู 3 จุดของการ์ดกราฟ
     chartMenuButton: {
       color: GRAY[500],
       borderRadius: '8px',
@@ -421,8 +413,7 @@ const theme = createTheme({
           '& fieldset': {
             borderColor: GRAY[300],
           },
-          // ใช้ selector เดียวกับค่า default ของ MUI (.MuiOutlinedInput-notchedOutline)
-          // ไม่งั้น specificity แพ้ แล้วขอบตอน hover กลายเป็นสีดำ (text.primary)
+          // selector เดียวกับ default ของ MUI ไม่งั้น specificity แพ้ (ขอบ hover เป็นดำ)
           '&:hover:not(.Mui-disabled):not(.Mui-focused) .MuiOutlinedInput-notchedOutline': {
             borderColor: BLUE[400],
           },
