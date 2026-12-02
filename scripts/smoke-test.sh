@@ -50,7 +50,8 @@ check "Missing asset = 404 (not SPA)"   404 text/plain       fail "$BASE/assets/
 # health = ต่อ Cloud SQL + DB_PASSWORD ถูก
 check "API health + DB"                 200 application/json fail "$BASE/api/health"
 check "Unknown API = 404 JSON"          404 application/json fail "$BASE/api/__smoke__"
-check "Refresh without cookie = 401"    401 application/json fail -X POST "$BASE/api/auth/refresh"
+# ส่ง body ว่างแบบ browser — POST ไม่มี body ผ่าน HTTP/1.1 Google front end ตอบ 411
+check "Refresh without cookie = 401"    401 application/json fail -X POST -H "Content-Type: application/json" --data '' "$BASE/api/auth/refresh"
 
 # instance ใหม่ต้องดึงข้อมูล GISTDA ก่อน (~10–30 วินาที) — แค่เตือน
 MAX_TIME=120 check "Boundary tile"      200 application/x-protobuf warn "$BASE/api/boundary-tiles/5/25/14"
