@@ -53,7 +53,7 @@ check "Unknown API = 404 JSON"          404 application/json fail "$BASE/api/__s
 # ส่ง body ว่างแบบ browser — POST ไม่มี body ผ่าน HTTP/1.1 Google front end ตอบ 411
 check "Refresh without cookie = 401"    401 application/json fail -X POST -H "Content-Type: application/json" --data '' "$BASE/api/auth/refresh"
 
-# instance ใหม่ต้องดึงข้อมูล GISTDA ก่อน (~10–30 วินาที) — แค่เตือน
+# instance ใหม่ต้องสร้างเส้นก่อน (~8–15 วินาที) — แค่เตือน
 MAX_TIME=120 check "Boundary tile"      200 application/x-protobuf warn "$BASE/api/boundary-tiles/5/25/14"
 
 exit "$failed"

@@ -10,7 +10,7 @@ export function createBoundaryMiddleware({ preload = false } = {}) {
   return tileMiddleware({
     path: BOUNDARY_TILES_PATH,
     fontsPath: BOUNDARY_FONTS_PATH,
-    // cache ~150 MB; Cloud Run ใช้ /tmp (หายเมื่อ instance ถูกทิ้ง)
+    // cache ~146 MB; Cloud Run ใช้ข้อมูลที่ดึงใส่ image ตอน build (Dockerfile)
     boundary: { cacheDir: process.env.BOUNDARY_CACHE_DIR || '.cache/admin-boundary' },
     preload,
   });

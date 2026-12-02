@@ -14,7 +14,7 @@ substitutions:
   _DB_USER: postgres
   _CLIENT_ORIGIN: ""                 # ว่าง = URL ของ Cloud Run
   _FROST_URL: https://frost-server-525761453193.asia-southeast1.run.app/FROST-Server/v1.1
-  _MEMORY: 2Gi                       # ชั้นขอบเขต ~750 MB + cache ใน /tmp (นับเป็น RAM)
+  _MEMORY: 2Gi                       # สร้างเส้นขอบเขตใช้ ~750 MB
   _MAX_INSTANCES: "2"                # rate limit นับใน memory ต่อ instance
 
 options:

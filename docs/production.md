@@ -100,7 +100,7 @@ Cloud Run > `gistda-eddy` > Logs — env ไม่ครบจะเห็น `[
 
 ## ข้อจำกัด
 
-- **ขอบเขตการปกครองบนแผนที่**: instance ใหม่ต้องดึงข้อมูล GISTDA (~150 MB) แล้วสร้างเส้นก่อนตอบ tile แรก (~10–30 วินาที, ~750 MB) จึงต้องใช้ 2Gi — ลดได้เมื่อ `admin-boundary` สร้าง index ตอน build
+- **ขอบเขตการปกครองบนแผนที่**: ข้อมูล GISTDA (~146 MB) ดึงใส่ image ตอน build แล้ว (`scripts/prefetch-boundary.mjs`) แต่ instance ใหม่ยังต้องสร้างเส้นก่อนตอบ tile แรก (~8–15 วินาที, ~750 MB) จึงต้องใช้ 2Gi — แผนที่แสดง "กำลังโหลดขอบเขตการปกครอง…" ระหว่างนั้น ลดได้เมื่อ `admin-boundary` สร้าง index ตอน build ได้ · ถ้า GISTDA ล่มตอน build, image จะไม่มีข้อมูลและ runtime ดาวน์โหลดเอง (~30 วินาที)
 - **Rate limit** นับใน memory ต่อ instance -> max 2 instance
 - **Cold start**: ไม่มีคนใช้นาน instance ลงเหลือ 0 — request แรกช้ากว่าปกติ
 - **Cloud Run (สิงคโปร์) ↔ Cloud SQL (กรุงเทพฯ)** ข้ามประเทศทุก query — ย้าย Cloud Run ไป asia-southeast3 ได้ถ้าต้องการ latency ต่ำลง
