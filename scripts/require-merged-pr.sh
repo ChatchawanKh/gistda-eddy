@@ -17,7 +17,8 @@ TOKEN=$(curl -sf -X POST -H "Authorization: Bearer $(gcloud auth print-access-to
 }
 
 # หา PR ที่ merge_commit_sha = commit นี้ — ลองซ้ำเพราะ GitHub ผูก PR ช้ากว่า push
-for _ in 1 2 3 4 5 6; do
+# (2026-12-02 ใช้นานกว่า 80 วินาที) จึงรอได้ถึง ~3 นาที
+for _ in $(seq 1 18); do
   PR=$(curl -sf -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" \
     "https://api.github.com/repos/$REPO/commits/$SHA/pulls" | python3 -c '
 import json, sys
