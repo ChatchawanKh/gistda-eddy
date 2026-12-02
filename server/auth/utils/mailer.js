@@ -1,10 +1,5 @@
-// server/auth/utils/mailer.js
-// ส่งอีเมลลิงก์ reset password
-// ระหว่างพัฒนา (ยังไม่ตั้งค่า SMTP) จะ "พิมพ์ลิงก์ลง console" แทนการส่งอีเมลจริง
-// เพื่อให้ทดสอบได้ทันทีโดยไม่ต้องมี SMTP server
+// ส่งอีเมล reset password — ถ้ายังไม่ตั้ง SMTP จะ log ลิงก์ลง console แทน
 import nodemailer from 'nodemailer';
-import dotenv from 'dotenv';
-dotenv.config();
 
 const isSmtpConfigured = Boolean(
   process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS
@@ -15,7 +10,7 @@ if (isSmtpConfigured) {
   transporter = nodemailer.createTransport({
     host: process.env.SMTP_HOST,
     port: Number(process.env.SMTP_PORT) || 587,
-    secure: process.env.SMTP_SECURE === 'true', // true สำหรับ port 465, false สำหรับ port อื่น (STARTTLS)
+    secure: process.env.SMTP_SECURE === 'true', // true = 465, false = STARTTLS
     auth: {
       user: process.env.SMTP_USER,
       pass: process.env.SMTP_PASS,
@@ -23,11 +18,6 @@ if (isSmtpConfigured) {
   });
 }
 
-/**
- * ส่งอีเมลลิงก์รีเซ็ตรหัสผ่าน
- * @param {string} toEmail
- * @param {string} resetUrl - ลิงก์เต็มที่ frontend สร้างไว้ เช่น http://localhost:5173/reset-password?token=xxxx
- */
 export async function sendPasswordResetEmail(toEmail, resetUrl) {
   const subject = 'คำขอตั้งรหัสผ่านใหม่ — GISTDA Eddy';
   const html = `
@@ -37,7 +27,6 @@ export async function sendPasswordResetEmail(toEmail, resetUrl) {
   `;
 
   if (!isSmtpConfigured) {
-    // โหมดพัฒนา: ยังไม่ตั้งค่า SMTP -> log ลิงก์ลง console แทนการส่งจริง
     console.log('\n[DEV MAIL] ยังไม่ได้ตั้งค่า SMTP — แสดงลิงก์ reset password แทนการส่งอีเมลจริง');
     console.log(`[DEV MAIL] ถึง: ${toEmail}`);
     console.log(`[DEV MAIL] ลิงก์: ${resetUrl}\n`);

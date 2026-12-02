@@ -12,9 +12,7 @@ export async function frostFetch(path) {
   return res.json();
 }
 
-// ดึงทุกหน้าของผลลัพธ์ โดยตาม @iot.nextLink ไปจนหมด (FROST แบ่งหน้าตาม maxTop
-// ของ server) — ใช้กับงานที่ต้องได้ข้อมูลครบ เช่น ดาวน์โหลดรายงาน
-// nextLink เป็น URL เต็ม จึงยอมรับเฉพาะลิงก์ที่ขึ้นต้นด้วย FROST_BASE เดียวกัน
+// ตาม @iot.nextLink จนครบทุกหน้า — รับเฉพาะลิงก์ที่ขึ้นต้นด้วย FROST_BASE
 export async function frostFetchAll(path, { maxPages = 1000 } = {}) {
   const first = await frostFetch(path);
   const values = [...(first.value || [])];

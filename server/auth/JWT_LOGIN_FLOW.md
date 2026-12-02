@@ -88,7 +88,7 @@ sequenceDiagram
 
 | | ติ๊ก | ไม่ติ๊ก |
 |---|---|---|
-| อายุ refresh JWT | `REMEMBER_ME_EXPIRES_IN` (30d) | `SESSION_EXPIRES_IN` (1d) |
+| อายุ refresh JWT | 30 วัน (`REMEMBER_ME_DAYS`) | 1 วัน (`SESSION_DAYS`) |
 | `expires_at` ใน DB | +30 วัน | +1 วัน |
 | Cookie | มี `maxAge` 30 วัน → อยู่ข้ามการปิดเบราว์เซอร์ | ไม่มี `maxAge` → session cookie หายเมื่อปิดเบราว์เซอร์ |
 
@@ -300,40 +300,23 @@ Set-Cookie: refreshToken=eyJhbGciOi...; Max-Age=2592000; Path=/; HttpOnly; SameS
 
 ## 8. ข้อสังเกตจากโค้ดปัจจุบัน
 
-จุดที่โค้ดกับเอกสารไม่ตรงกัน หรือควรรู้ไว้ — **ข้อ 1 แก้แล้ว** ข้อ 2–7 บันทึกไว้ ยังไม่ได้แก้โค้ด
+เรื่องที่ควรรู้และยังไม่ได้แก้ในโค้ด
 
 <table>
 <tr><th>#</th><th>ระดับ</th><th>เรื่อง</th></tr>
-<tr><td>1</td><td>✅ แก้แล้ว<br/>(เดิม 🔴 บั๊ก)</td><td>
-<b>Request ที่เป็นตัวสั่ง refresh ค้าง แล้วถูกยิงซ้ำทีหลัง</b> — ใน <code>src/api/axiosClient.js</code> เดิม request แรกที่เจอ <code>TOKEN_EXPIRED</code> จะ refresh สำเร็จ แล้วเรียก <code>onRefreshed()</code> ซึ่งปล่อยและล้างคิวไปแล้ว จากนั้นตัวมันเองค่อยเข้าคิว จึงไม่มีใครเรียกมันต่อ<br/>
-ผลกระทบ (ยืนยันด้วยการรันโค้ดจริงกับ server จำลอง):
-<ul>
-<li>request นั้นค้างจนกว่าจะมี token หมดอายุรอบถัดไป ถ้าไม่มีก็ค้างตลอด — หน้าที่มี spinner (เช่นโหลดรายชื่อผู้ใช้) จะหมุนค้าง ส่วนปุ่มที่ไม่มี loading (เช่นเปลี่ยนสิทธิ์) จะกดแล้วเงียบ</li>
-<li>request ที่ค้าง<b>ไม่ได้หายไป</b> — ถูกยิงไป server ใหม่ตอน refresh รอบถัดไป ถ้าเป็นการแก้ข้อมูลจะทับค่าที่ใหม่กว่าได้ เช่น ตั้งสิทธิ์เป็น admin (ค้าง) → กดซ้ำสำเร็จ → เปลี่ยนกลับเป็น user → รอบ refresh ถัดไป role กลับเป็น admin เอง (server ได้รับ <code>admin → user → admin</code>)</li>
-</ul>
-การแก้: หลัง refresh สำเร็จ request ตัวที่สั่ง refresh ยิงตัวเองซ้ำทันทีด้วย token ใหม่ ไม่เข้าคิว
-<pre><code>onRefreshed(data.accessToken);
-originalRequest.headers.Authorization = `Bearer ${data.accessToken}`;
-return axiosClient(originalRequest);</code></pre>
-ใช้ <code>return</code> โดยไม่ <code>await</code> เพื่อให้ error ของ request ที่ยิงซ้ำ reject ตามปกติ ไม่ตกไปที่ <code>catch</code> ที่เด้งไปหน้า login
+<tr><td>1</td><td>🟠 ความปลอดภัย</td><td>
+<b>Access token เก็บใน <code>localStorage</code></b> (<code>AuthContext.jsx</code>, <code>axiosClient.js</code>) — ถ้าเว็บโดน XSS สคริปต์ของคนร้ายอ่าน token ได้ (refresh token ยังปลอดภัยเพราะอยู่ใน httpOnly cookie)
 </td></tr>
-<tr><td>2</td><td>🟠 ความปลอดภัย</td><td>
-<b>Access token เก็บใน <code>localStorage</code></b> — README ข้อ 5 บอกว่าเก็บใน memory/React state แต่ <code>AuthContext.jsx</code> และ <code>axiosClient.js</code> ใช้ <code>localStorage</code> ซึ่งถ้าเว็บโดน XSS สคริปต์ของคนร้ายอ่าน token ได้ (refresh token ยังปลอดภัยเพราะอยู่ใน httpOnly cookie)
-</td></tr>
-<tr><td>3</td><td>🟡 ค่าตั้งไม่สอดคล้อง</td><td>
-<b>อายุ refresh token กำหนดไว้ 3 ที่</b> — JWT ใช้ <code>REMEMBER_ME_EXPIRES_IN</code>/<code>SESSION_EXPIRES_IN</code> แต่ <code>expires_at</code> ใน DB (บรรทัด 126) และ cookie <code>maxAge</code> (บรรทัด 142) hardcode เป็น 30/1 วัน ถ้าแก้ค่าใน <code>.env</code> สามค่านี้จะไม่ตรงกัน<br/>
-ส่วน <code>JWT_REFRESH_EXPIRES_IN=7d</code> ใน <code>.env.example</code> และ README แทบไม่ได้ใช้ เพราะ <code>login</code> ส่งอายุเข้าไปเองทุกครั้ง
-</td></tr>
-<tr><td>4</td><td>🟡 ความปลอดภัย</td><td>
+<tr><td>2</td><td>🟡 ความปลอดภัย</td><td>
 <b>ไม่มี refresh token rotation</b> — <code>/refresh</code> คืนแค่ access token ใหม่ refresh token ตัวเดิมใช้ซ้ำได้จนหมดอายุ (สูงสุด 30 วัน) ถ้า cookie หลุด คนร้ายใช้ได้จนกว่าผู้ใช้จะ logout หรือเปลี่ยนรหัส
 </td></tr>
-<tr><td>5</td><td>🟡 ข้อแลกเปลี่ยน</td><td>
-<b>สิทธิ์ใน token ไม่อัปเดตทันที</b> — <code>verifyToken</code> ไม่ query DB ถ้า admin ระงับบัญชีหรือลด role ผู้ใช้ยังใช้ access token เดิมได้อีก ≤ 15 นาที นอกจากนี้ <code>/refresh</code> เช็ค <code>is_active</code> แต่ไม่เช็ค <code>is_approved</code>
+<tr><td>3</td><td>🟡 ข้อแลกเปลี่ยน</td><td>
+<b>สิทธิ์ใน token ไม่อัปเดตทันที</b> — <code>verifyToken</code> ไม่ query DB ถ้า admin ระงับบัญชีหรือลด role ผู้ใช้ยังใช้ access token เดิมได้อีก ≤ 15 นาที
 </td></tr>
-<tr><td>6</td><td>🟡 Deploy</td><td>
+<tr><td>4</td><td>🟡 Deploy</td><td>
 <b>Rate limit ใช้ memory store</b> — บน Cloud Run ตัวนับแยกกันต่อ instance และหายเมื่อ instance ถูกทิ้ง (scale to zero / deploy ใหม่) จึงกัน brute-force ได้ไม่เต็มที่ — ตอนนี้จำกัด <code>max-instances=2</code> ไว้ ถ้าต้องการเข้มงวดควรใช้ store ภายนอก เช่น Redis (Memorystore)
 </td></tr>
-<tr><td>7</td><td>⚪ ดูแลระบบ</td><td>
+<tr><td>5</td><td>⚪ ดูแลระบบ</td><td>
 <b>ตาราง <code>refresh_tokens</code> ไม่มีการลบแถวเก่า</b> — ทุกครั้งที่ login เพิ่ม 1 แถว แถวที่หมดอายุหรือ revoke แล้วไม่ถูกลบ ควรตั้ง job ลบเป็นระยะ เช่น <code>DELETE FROM refresh_tokens WHERE expires_at &lt; NOW() OR revoked</code>
 </td></tr>
 </table>

@@ -35,9 +35,7 @@ export default function ConfirmDialog({
 }) {
   const theme = useTheme();
 
-  // แคช props ล่าสุดตอน open=true แล้วใช้ค่านั้น render ต่อระหว่าง exit animation
-  // ของ MUI (~225ms) มิฉะนั้น dialog จะกระพริบเปลี่ยนสีเมื่อ caller เคลียร์ state
-  // ต้นทาง (เช่น severity) ทันทีที่กดปิด
+  // จำ props ตอนเปิดไว้ใช้ระหว่าง exit animation กัน dialog กระพริบเมื่อ caller ล้าง state
   const [displayed, setDisplayed] = useState({
     title,
     message,
@@ -48,7 +46,7 @@ export default function ConfirmDialog({
 
   useLayoutEffect(() => {
     if (open) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- ตั้งใจ snapshot props ไว้ตอน open=true เพื่อคงค่าระหว่าง exit animation
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- snapshot props ตอน open=true เพื่อคงค่าระหว่าง exit animation
       setDisplayed({ title, message, confirmLabel, cancelLabel, severity });
     }
   }, [open, title, message, confirmLabel, cancelLabel, severity]);

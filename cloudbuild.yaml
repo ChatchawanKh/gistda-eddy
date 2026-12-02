@@ -1,35 +1,29 @@
-# CI/CD: push main (จาก Squash and merge PR)
+# CI/CD เมื่อ Squash and merge เข้า main (ตั้งค่าครั้งแรก: docs/deploy.md)
 #   RequirePR -> Env -> Build -> Test -> Push -> Deploy (candidate, no traffic) -> SmokeTest -> Promote
-# หน้าเว็บ + Auth API อยู่ใน Cloud Run service เดียว (ดู Dockerfile) — ตั้งค่าครั้งแรกดู docs/deploy.md
-#
-# ด่านตรวจ revision ใหม่ 2 ชั้น:
-#   1) Cloud Run startup probe (/api/health: server ขึ้น + ต่อ DB ได้) — ไม่ผ่าน = revision ไม่พร้อม, deploy fail
-#   2) SmokeTest (scripts/smoke-test.sh) กับ URL ของ candidate — หน้าเว็บ, SPA fallback, bundle, API
-#      ไม่ผ่าน = ไม่ promote, ผู้ใช้ยังอยู่ revision เดิม
-# Rollback: Cloud Run revisions · ค่าลับ: Secret Manager · ต่อ DB: Cloud SQL connection ของ Cloud Run (unix socket)
+# startup probe หรือ SmokeTest ไม่ผ่าน = ไม่ promote ผู้ใช้ยังอยู่ revision เดิม
 substitutions:
   _REGION: asia-southeast1
   _AR_REPO: cloud-run-source-deploy
   _SERVICE: gistda-eddy
-  _CONNECTION: eddy-github-conn      # ชื่อ Cloud Build GitHub connection (2nd gen)
-  _GH_REPO: ChatchawanKh-gistda-eddy # ชื่อ repository ใน connection (ไม่ใช่ owner/repo)
-  _RUNTIME_SA: gistda-eddy-run@sensorthing-by-pattrawuth.iam.gserviceaccount.com   # SA ที่ Cloud Run ใช้รัน
-  _CLOUDSQL_INSTANCE: sensorthing-by-pattrawuth:asia-southeast3:sensor-thing-db     # Cloud SQL อยู่กรุงเทพฯ (Cloud Run อยู่ _REGION)
+  _CONNECTION: eddy-github-conn      # Cloud Build GitHub connection (2nd gen)
+  _GH_REPO: ChatchawanKh-gistda-eddy # ชื่อ repository ใน connection
+  _RUNTIME_SA: gistda-eddy-run@sensorthing-by-pattrawuth.iam.gserviceaccount.com
+  _CLOUDSQL_INSTANCE: sensorthing-by-pattrawuth:asia-southeast3:sensor-thing-db
   _DB_NAME: sensorthings_db
-  _DB_SCHEMA: eddy                   # ตารางของ backend (public เป็นของ FROST-Server)
+  _DB_SCHEMA: eddy                   # public เป็นของ FROST
   _DB_USER: postgres
-  _CLIENT_ORIGIN: ""                 # ว่าง = URL ของ Cloud Run (https://<service>-<project number>.<region>.run.app)
+  _CLIENT_ORIGIN: ""                 # ว่าง = URL ของ Cloud Run
   _FROST_URL: https://frost-server-525761453193.asia-southeast1.run.app/FROST-Server/v1.1
-  _MEMORY: 2Gi                       # ชั้นขอบเขตการปกครองสร้างเส้นตอน runtime ใช้ ~750 MB + cache ใน /tmp (นับเป็น RAM)
-  _MAX_INSTANCES: "2"                # rate limit ของ login เก็บใน memory ต่อ instance -> อย่าตั้งสูง
+  _MEMORY: 2Gi                       # สร้างเส้นขอบเขตใช้ ~750 MB
+  _MAX_INSTANCES: "2"                # rate limit นับใน memory ต่อ instance
 
 options:
-  logging: CLOUD_LOGGING_ONLY          # จำเป็นเมื่อ trigger รันด้วย user-specified service account
-  substitutionOption: ALLOW_LOOSE      # override substitution ใน trigger ได้โดยไม่ fail
-  # ไม่ระบุ machineType -> e2-standard-2 ซึ่งอยู่ใน free tier ของ Cloud Build (2,500 นาที/เดือน)
+  logging: CLOUD_LOGGING_ONLY          # จำเป็นกับ user-specified service account
+  substitutionOption: ALLOW_LOOSE
+  # machineType default (e2-standard-2) อยู่ใน free tier
 
 steps:
-  # deploy ได้เฉพาะ commit ที่เป็น squash merge ของ PR เข้า main (push ตรง = หยุด)
+  # push ตรงเข้า main = หยุด
   - id: RequirePR
     name: gcr.io/cloud-builders/gcloud
     entrypoint: bash
@@ -39,7 +33,7 @@ steps:
       - $REPO_FULL_NAME
       - projects/$PROJECT_ID/locations/${_REGION}/connections/${_CONNECTION}/repositories/${_GH_REPO}
 
-  # .env.production ให้ Vite (มีแต่ URL สาธารณะ) — ค่าลับห้ามขึ้นต้นด้วย VITE_ และห้ามอยู่ที่นี่
+  # .env.production ของ Vite — URL สาธารณะเท่านั้น ห้ามมีค่าลับ
   - id: Env
     name: bash
     entrypoint: bash
@@ -52,7 +46,7 @@ steps:
       - VITE_API_URL=/api
       - VITE_FROST_URL=${_FROST_URL}
 
-  # เครื่อง build ใหม่ทุกครั้ง -> ดึง stage builder รอบก่อน (tag :builder) มาเป็น cache ของ npm ci
+  # ใช้ :builder รอบก่อนเป็น cache
   - id: Build
     name: gcr.io/cloud-builders/docker
     entrypoint: bash
@@ -64,8 +58,7 @@ steps:
         docker build --target builder --cache-from $$IMAGE:builder -t $$IMAGE:builder .
         docker build --cache-from $$IMAGE:builder -t $$IMAGE:$SHORT_SHA -t $$IMAGE:latest .
 
-  # ESLint ใน image stage builder (มี node_modules + source ครบ) — ไม่ผ่าน = ไม่ push ไม่ deploy
-  # เพิ่ม test ที่นี่เมื่อมี เช่น && npx vitest run
+  # lint ใน stage builder — เพิ่ม test ที่นี่เมื่อมี
   - id: Test
     name: gcr.io/cloud-builders/docker
     entrypoint: bash
@@ -79,8 +72,7 @@ steps:
     name: gcr.io/cloud-builders/docker
     args: [push, --all-tags, "${_REGION}-docker.pkg.dev/$PROJECT_ID/${_AR_REPO}/${_SERVICE}"]
 
-  # ค่าที่ไม่ระบุใช้ค่า default ของ Cloud Run (cpu 1, concurrency 80, timeout 300s, min-instances 0,
-  # คิด CPU เฉพาะตอนมี request) และของโค้ด (อายุ JWT, โดเมนอีเมล ฯลฯ — ดู server/auth/.env.example)
+  # ค่าอื่นใช้ default ของ Cloud Run (min-instances 0) และของโค้ด (server/auth/.env.example)
   - id: Deploy
     name: gcr.io/cloud-builders/gcloud
     entrypoint: bash
@@ -91,8 +83,7 @@ steps:
         ORIGIN="${_CLIENT_ORIGIN}"
         [[ -n "$$ORIGIN" ]] || ORIGIN="https://${_SERVICE}-$PROJECT_NUMBER.${_REGION}.run.app"
 
-        # revision ใหม่ขึ้นแบบไม่มี traffic (tag candidate) -> SmokeTest -> Promote
-        # ครั้งแรกที่ยังไม่มี service: --no-traffic ใช้ไม่ได้ จึง deploy ตรง (ยังไม่มีผู้ใช้)
+        # ครั้งแรกที่ยังไม่มี service ใช้ --no-traffic ไม่ได้ จึง deploy ตรง
         TRAFFIC=(--no-traffic)
         if ! gcloud run services describe ${_SERVICE} --region=${_REGION} --format='value(name)' >/dev/null 2>&1; then
           echo "service ${_SERVICE} ยังไม่มี -> deploy ครั้งแรก (รับ traffic ทันที)"
@@ -116,7 +107,7 @@ steps:
           --tag=candidate \
           --quiet
 
-  # tag candidate ต้องชี้ revision ที่เพิ่งสร้าง (กันทดสอบ revision เก่าแล้ว promote ของที่ไม่ได้ทดสอบ)
+  # candidate ต้องเป็น revision ล่าสุด กัน promote ของที่ไม่ได้ทดสอบ
   - id: SmokeTest
     name: gcr.io/cloud-builders/gcloud
     entrypoint: bash
@@ -133,10 +124,10 @@ steps:
         ") || exit 1
         bash scripts/smoke-test.sh "$$URL"
 
-  # --no-traffic ปัก traffic ไว้ที่ revision เดิม -> --to-latest ให้ 100% ไป revision ใหม่และกลับไปตาม latest
+  # --to-latest: 100% ไป revision ใหม่
   - id: Promote
     name: gcr.io/cloud-builders/gcloud
     entrypoint: gcloud
     args: [run, services, update-traffic, "${_SERVICE}", "--region=${_REGION}", --to-latest, --quiet]
 
-timeout: 1800s   # e2-standard-2 + build ครั้งแรกที่ยังไม่มี :builder cache ใช้เวลานานกว่า
+timeout: 1800s   # build ครั้งแรกไม่มี cache

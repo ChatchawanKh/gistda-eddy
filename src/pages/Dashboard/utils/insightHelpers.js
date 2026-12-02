@@ -1,19 +1,15 @@
-// src/pages/Dashboard/utils/insightHelpers.js
-// ฟังก์ชันช่วยสำหรับหน้า "อินไซต์ข้อมูล": หาตัวแปรลมจากชื่อ ObservedProperty
-// และคำนวณข้อมูลสำหรับ wind rose (กราฟทิศทาง+ความเร็วลมแบบเรดาร์)
+// หาตัวแปรลม และคำนวณข้อมูล wind rose
 
-// ชื่อคอลัมน์ใน output ของ EddyPro ที่ FROST เก็บไว้ใน Datastream.properties.eddypro_column
+// Datastream.properties.eddypro_column
 export const WIND_SPEED_COLUMN = "wind_speed";
 export const WIND_DIRECTION_COLUMN = "wind_dir";
 
-// หา Datastream จาก properties.eddypro_column (เทียบตรงตัว) — แม่นกว่าการจับคำในชื่อ
-// เพราะเป็น key คงที่จากไฟล์ต้นทาง ไม่ขึ้นกับการตั้งชื่อ/แปลชื่อตัวแปร
+// แม่นกว่าจับคำในชื่อ เพราะเป็น key คงที่จากไฟล์ EddyPro
 export function findDatastreamByEddyproColumn(datastreams, column) {
   return datastreams.find((ds) => ds.properties?.eddypro_column === column);
 }
 
-// ค้นหา Datastream จาก keyword ในชื่อ (case-insensitive) — ใช้หา "ความเร็วลม"
-// และ "ทิศทางลม" จากรายชื่อ ObservedProperty ที่ตั้งไว้ไม่แน่นอนในแต่ละสถานี
+// สำรองสำหรับสถานีที่ไม่มี eddypro_column — จับคำในชื่อ (ไม่สนตัวพิมพ์)
 export function findDatastreamByKeywords(datastreams, keywords) {
   const norm = (s) => (s || "").toLowerCase();
   return datastreams.find((ds) => {
@@ -37,7 +33,7 @@ export const WIND_DIRECTION_KEYWORDS = [
   "ทิศลม",
 ];
 
-// เรียงตามเข็มนาฬิกาเริ่มจากทิศเหนือ (มาตรฐานเข็มทิศ 16 ทิศ)
+// 16 ทิศ ตามเข็มนาฬิกาจากทิศเหนือ
 export const COMPASS_SECTORS = [
   "N", "NNE", "NE", "ENE",
   "E", "ESE", "SE", "SSE",
@@ -45,8 +41,7 @@ export const COMPASS_SECTORS = [
   "W", "WNW", "NW", "NNW",
 ];
 
-// แปลงองศา (0-360) เป็น index ของ 16 ทิศ
-export function degToSectorIndex(deg) {
+function degToSectorIndex(deg) {
   const normalized = ((deg % 360) + 360) % 360;
   return Math.round(normalized / 22.5) % 16;
 }
@@ -58,27 +53,9 @@ function binIndexFor(speed, edges) {
   return edges.length;
 }
 
-// จับคู่ข้อมูลความเร็วลม + ทิศทางลมด้วยเวลาที่ "ใกล้เคียงที่สุด" (nearest-time
-// match) แล้วนับความถี่ลงในตาราง [speedBin][sector] เป็น % ของจำนวนคู่ข้อมูลที่
-// จับคู่ได้ทั้งหมด สำหรับพล็อตเป็น Highcharts polar stacked column (wind rose)
-//
-// [แก้บัค] เดิมจับคู่ด้วย phenomenonTime ที่ต้อง "ตรงกันเป๊ะ" แบบ string
-// เทียบตรง ๆ (Map key = phenomenonTime) ซึ่งพังง่ายมาก เพราะความเร็วลมและ
-// ทิศทางลมเป็นคนละ Observation กัน ในทางปฏิบัติสถานีมักบันทึกเวลาต่างกันแค่
-// เสี้ยววินาที/มิลลิวินาที ทำให้ string ไม่ตรงกันเป๊ะแม้จะเป็น "รอบเดียวกัน"
-//
-// [แก้รอบ 2] รอบแรกเปลี่ยนมาใช้ nearest-time match แต่ยังกำหนด tolerance
-// ตายตัวไว้ที่ 5 นาที ซึ่งยังพังอยู่ดีถ้าสถานีนั้นบันทึกความเร็วลมกับทิศทางลม
-// ห่างกันเกิน 5 นาที (เช่น logger บันทึกทุก 10/15/30 นาที ไม่ตรงรอบกัน) —
-// grid ของสองตัวแปรนี้ไม่มีทางรู้ล่วงหน้าว่าห่างกันเท่าไหร่ เพราะแต่ละสถานี/
-// เซนเซอร์ตั้งค่าความถี่ไม่เหมือนกัน ใช้ค่าคงที่จึงพังได้กับบางสถานี/ช่วงเวลา
-// เสมอ ไม่ว่าจะปรับตัวเลขเป็นเท่าไหร่ก็ตาม
-//
-// แก้ให้ tolerance "ปรับตามข้อมูลจริง" แทน: คำนวณจาก median ของช่วงห่างระหว่าง
-// จุดข้อมูลที่ติดกันของแต่ละตัวแปร (sampling interval จริงของสถานีนั้น) แล้วใช้
-// ครึ่งหนึ่งของช่วงที่กว้างกว่าเป็น tolerance — ไม่ว่าสถานีจะบันทึกถี่/ห่างแค่ไหน
-// ก็ยังจับคู่จุดที่ใกล้เคียงกันที่สุดของรอบนั้นได้เสมอ (มี floor/ceiling กันไว้
-// ไม่ให้แคบ/กว้างเกินสมเหตุสมผล)
+// จับคู่ความเร็ว+ทิศทางลมด้วยเวลาที่ใกล้ที่สุด (เวลาของสองตัวแปรไม่ตรงกันเป๊ะ)
+// tolerance = ครึ่งหนึ่งของ median interval ที่ห่างกว่า (จำกัด 5 นาที–3 ชม.)
+// คืน % ต่อช่อง [speedBin][sector] สำหรับ polar stacked column
 function medianInterval(series) {
   if (series.length < 2) return null;
   const diffs = [];
@@ -87,8 +64,8 @@ function medianInterval(series) {
   return diffs[Math.floor(diffs.length / 2)];
 }
 
-const MIN_TOLERANCE_MS = 5 * 60 * 1000; // อย่างน้อย 5 นาที
-const MAX_TOLERANCE_MS = 3 * 60 * 60 * 1000; // อย่างมาก 3 ชั่วโมง กันไม่ให้จับคู่ข้ามช่วงเวลาที่ห่างเกินไปจนไม่มีความหมาย
+const MIN_TOLERANCE_MS = 5 * 60 * 1000;
+const MAX_TOLERANCE_MS = 3 * 60 * 60 * 1000;
 
 function toSortedTimeSeries(rows) {
   return rows
@@ -105,9 +82,6 @@ export function buildWindRoseMatrix(speedRows, directionRows, speedBinEdges) {
 
   if (!speedSeries.length || !dirSeries.length) return null;
 
-  // tolerance ปรับตาม sampling interval จริงของทั้งสองตัวแปร — ใช้ตัวที่ห่าง
-  // กว่า (บ่งบอกว่าเซนเซอร์นั้นบันทึกถี่น้อยกว่า) หาร 2 เพื่อให้จุดกึ่งกลาง
-  // ระหว่างสองรอบการบันทึกยังนับว่า "จับคู่ได้"
   const speedInterval = medianInterval(speedSeries);
   const dirInterval = medianInterval(dirSeries);
   const baseInterval = Math.max(speedInterval || 0, dirInterval || 0);
@@ -118,9 +92,7 @@ export function buildWindRoseMatrix(speedRows, directionRows, speedBinEdges) {
 
   let dirIdx = 0;
   speedSeries.forEach(({ t, v }) => {
-    // เลื่อน pointer ของทิศทางลมไปข้างหน้าจนกว่าจุดถัดไปจะไม่ใกล้เวลานี้กว่าจุด
-    // ปัจจุบัน (ทั้งสองฝั่งเรียงเวลาแล้ว จึงเลื่อนไปข้างหน้าอย่างเดียวพอ ไม่ต้อง
-    // ย้อนกลับ — เป็น two-pointer merge มาตรฐาน)
+    // two-pointer: ทั้งสองชุดเรียงเวลาแล้ว เลื่อนไปข้างหน้าอย่างเดียว
     while (
       dirIdx < dirSeries.length - 1 &&
       Math.abs(dirSeries[dirIdx + 1].t - t) <= Math.abs(dirSeries[dirIdx].t - t)
@@ -144,8 +116,7 @@ export function buildWindRoseMatrix(speedRows, directionRows, speedBinEdges) {
   };
 }
 
-// คำนวณขอบเขตช่วงความเร็ว (bin edges) แบบไดนามิกจากค่าสูงสุดที่พบจริง แบ่งเป็น
-// 5 ช่วงเท่า ๆ กัน (คืนค่า 4 ขอบเขต) ปัดเป็นทศนิยม 1 ตำแหน่ง
+// แบ่งความเร็วเป็น 5 ช่วงเท่ากันจากค่าสูงสุด (คืน 4 ขอบเขต)
 export function computeSpeedBinEdges(speedRows) {
   const values = speedRows.map((r) => Number(r.result)).filter((v) => Number.isFinite(v));
   const max = values.length ? Math.max(...values) : 0;

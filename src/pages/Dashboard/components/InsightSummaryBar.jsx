@@ -1,6 +1,4 @@
-// การ์ดสรุปสถิติของตัวแปรหลัก (สไตล์ minimal: หัวข้อเล็ก / ตัวเลขใหญ่ / chip
-// คำอธิบาย + sparkline ด้านขวา) — ทุกค่าและทุกกราฟคำนวณจาก Observation ในช่วง
-// เวลาที่เลือกเท่านั้น ไม่มีการเปรียบเทียบกับช่วงอื่นที่หน้าเว็บไม่มีข้อมูล
+// การ์ดสรุปสถิติของตัวแปรหลัก + sparkline — คำนวณจากช่วงที่เลือกเท่านั้น
 import { useId } from "react";
 import { alpha, useTheme } from "@mui/material/styles";
 import Box from "@mui/material/Box";
@@ -16,9 +14,7 @@ import { formatUtcLabel } from "../utils/insightSummary";
 
 const SPARK_BUCKETS = 40;
 
-// ย่อข้อมูลเหลือไม่เกิน SPARK_BUCKETS จุด (แบ่งตามลำดับเวลา) — mode กำหนดวิธีรวม
-// แต่ละช่วง: avg = ค่าเฉลี่ย, max/min = ค่าสูงสุด/ต่ำสุดของช่วง (จุดสุดขั้วจริงจึง
-// ไม่หายไปตอนย่อ ใช้ไฮไลต์ในการ์ดค่าสูงสุด/ต่ำสุดได้ตรง)
+// ย่อเหลือ SPARK_BUCKETS จุด — mode max/min เก็บจุดสุดขั้วจริงไว้
 function bucketize(values, mode) {
   if (values.length <= SPARK_BUCKETS) return values;
   const out = [];
@@ -33,16 +29,24 @@ function bucketize(values, mode) {
   return out;
 }
 
-// จำนวนข้อมูลต่อวัน (วันตามสตริงเวลา UTC ที่ FROST ส่งมา)
-function countPerDay(rows) {
-  const byDay = new Map();
-  rows.forEach((r) => {
-    const day = String(r.phenomenonTime).slice(0, 10);
-    byDay.set(day, (byDay.get(day) || 0) + 1);
+const MIN_COUNT_BARS = 8;
+const DAY_MS = 86400000;
+
+// จำนวนข้อมูลต่อช่วงเวลาเท่า ๆ กัน — ~1 แท่งต่อวัน อย่างน้อย 8 แท่ง (ช่วงสั้นจะได้ไม่เป็นแท่งใหญ่ 2 แท่ง)
+// ไม่เกิน SPARK_BUCKETS; ช่วงที่ข้อมูลขาดเป็นแท่งศูนย์
+function countPerBucket(rows) {
+  const times = rows
+    .map((r) => new Date(String(r.phenomenonTime).split("/").pop()).getTime())
+    .filter(Number.isFinite);
+  if (times.length < 2) return [];
+  const start = Math.min(...times);
+  const span = Math.max(...times) - start || 1;
+  const n = Math.min(SPARK_BUCKETS, Math.max(MIN_COUNT_BARS, Math.ceil(span / DAY_MS)));
+  const counts = new Array(n).fill(0);
+  times.forEach((t) => {
+    counts[Math.min(n - 1, Math.floor(((t - start) / span) * n))] += 1;
   });
-  return Array.from(byDay.entries())
-    .sort(([a], [b]) => (a < b ? -1 : 1))
-    .map(([, n]) => n);
+  return counts;
 }
 
 function shortUtc(iso) {
@@ -57,9 +61,7 @@ function shortUtc(iso) {
   })} UTC`;
 }
 
-// sparkline แบบ SVG ยืดเต็มกล่อง (preserveAspectRatio none) ส่วนจุดไฮไลต์วาดเป็น
-// HTML ทับด้วยตำแหน่ง % เพื่อให้เป็นวงกลมไม่ถูกยืด
-//   kind = "line" | "bars"; highlight = index ของจุดที่ต้องเน้น; refValue = เส้นประแนวนอน
+// SVG ยืดเต็มกล่อง จุดไฮไลต์เป็น HTML ทับ (ไม่ถูกยืด) — kind: line|bars, refValue = เส้นประ
 function Sparkline({ values, color, kind = "line", highlight = [], refValue }) {
   const theme = useTheme();
   const gradId = useId().replace(/:/g, "");
@@ -206,11 +208,7 @@ function FooterChip({ icon: Icon, color, strong, text }) {
   );
 }
 
-// เลย์เอาต์ตามความกว้างของกล่อง KPI เอง (container query) ไม่ใช่ความกว้างจอ
-// เพราะคอลัมน์ซ้ายแคบลงได้ทั้งจากจอเล็กและจากการกดขยายแผนที่ด้านข้าง (เหลือ 40%)
-//   narrow (< 420px)  กริด 2 คอลัมน์ — การ์ดครึ่งแถวซ่อน sparkline ให้ตัวเลขมีที่พอ
-//   medium (420–679)  กริด 2 คอลัมน์ — การ์ดละครึ่งแถว ค่าต่ำสุดเต็มแถว
-//   wide   (≥ 680px)  กริด 6 คอลัมน์ — แถวบน 2 การ์ด (ใบละ 3 ช่อง) แถวล่าง 3 การ์ด (ใบละ 2 ช่อง)
+// container query (คอลัมน์แคบลงได้เมื่อขยายแผนที่): <420 / 420–679 / ≥680px
 const KPI_CONTAINER = "kpi-summary";
 const CQ_MEDIUM = `@container ${KPI_CONTAINER} (min-width: 420px)`;
 const CQ_WIDE = `@container ${KPI_CONTAINER} (min-width: 680px)`;
@@ -391,7 +389,7 @@ export default function InsightSummaryBar({
               label="จำนวนข้อมูลทั้งหมด"
               suffix="ช่วงที่เลือก"
               value={fmt(summary.count)}
-              spark={<Sparkline kind="bars" values={countPerDay(numericRows)} color={countColor} />}
+              spark={<Sparkline kind="bars" values={countPerBucket(numericRows)} color={countColor} />}
               footer={<FooterChip text="จำนวนค่าที่ตรวจวัดได้" />}
             />
             <KpiCard

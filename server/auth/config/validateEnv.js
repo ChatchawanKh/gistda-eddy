@@ -1,6 +1,4 @@
-// server/auth/config/validateEnv.js
-// ตรวจค่า env ที่จำเป็นต่อความปลอดภัยตอน start — ถ้าไม่ผ่านให้หยุด server ทันที
-// ดีกว่าปล่อยให้รันด้วย secret ว่าง/ค่าตัวอย่าง ซึ่งใครก็ปลอม JWT เป็น admin ได้
+// หยุด server ถ้า JWT secret ว่าง/สั้น/เป็นค่าตัวอย่าง (กันปลอม JWT)
 
 const MIN_SECRET_LENGTH = 32;
 const PLACEHOLDER_PATTERN = /change|replace|secret|example|your_/i;

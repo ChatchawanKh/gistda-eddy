@@ -1,8 +1,4 @@
-// Date Range Picker: ปุ่ม + Popover (คอลัมน์ preset + ช่องเริ่มต้น/สิ้นสุด + ปฏิทิน)
-// จอ xs เปิดเป็น Dialog เต็มจอแทน Popover (เนื้อหาเดียวกัน)
-// preset: 2 วันล่าสุด (ค่าเริ่มต้น) / 7 วันล่าสุด / 30 วันล่าสุด / ทั้งหมด
-// ทุกการเลือก (preset, ปฏิทิน, พิมพ์) แก้แค่ "ค่าร่าง" — หน้าจะเปลี่ยนตามเมื่อกด "ยืนยัน"
-// เท่านั้น ปิด popover โดยไม่ยืนยัน (คลิกข้างนอก / Esc / ยกเลิก) = ทิ้งค่าร่าง
+// เลือกช่วงวันที่: Popover (จอ xs เป็น Dialog) — แก้แค่ค่าร่างจนกว่าจะกด "ยืนยัน"
 import { useState, useMemo } from "react";
 import { useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
@@ -33,8 +29,7 @@ import ThaiDateInput from "./ThaiDateInput";
 
 const toDay = (iso) => (iso ? startOfDayUTC(iso) : null);
 
-// minDate/maxDate = ช่วงที่มีข้อมูลจริง (Datastream.phenomenonTime) — preset ที่ไม่ทับ
-// ช่วงนี้เลยจะถูกปิด ปฏิทินเลือกวันนอกช่วงไม่ได้ และวันที่พิมพ์นอกช่วงจะขึ้น error
+// minDate/maxDate = ช่วงที่มีข้อมูล — นอกช่วงเลือก/พิมพ์ไม่ได้
 export default function DateRangePickerModern({
   from,
   to,
@@ -132,8 +127,7 @@ export default function DateRangePickerModern({
     showMonthOf(activeField === "to" ? t : f);
   };
 
-  // เลือกวันเริ่มต้นแล้วไปต่อที่ช่องสิ้นสุดเลย — ถ้าวันเริ่มต้นใหม่เลยวันสิ้นสุดเดิม
-  // ให้ล้างวันสิ้นสุดทิ้ง (แทนการบังคับให้ผู้ใช้ไปแก้วันสิ้นสุดก่อน)
+  // ไปช่องสิ้นสุดต่อ; ล้างวันสิ้นสุดถ้าเริ่มต้นใหม่เลยไปแล้ว
   const handleCalendarSelect = (date) => {
     if (activeField === "from") {
       setDraftFrom(date);

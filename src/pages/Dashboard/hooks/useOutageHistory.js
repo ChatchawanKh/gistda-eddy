@@ -1,24 +1,20 @@
-// ดึงเวลาของ Observation (เฉพาะ phenomenonTime) ของสถานีหนึ่ง ตั้งแต่ from ถึงปัจจุบัน
-// เพื่อหาช่วงที่ขาดข้อมูลฝั่ง client — ใช้ตัวแปรตัวแทน 1 ตัวต่ออุปกรณ์ (Sensor.name)
-// เพราะตัวแปรของอุปกรณ์เดียวกันมาจากไฟล์เดียวกัน เวลาจึงตรงกัน
-// ดึงค่าก่อน from เพิ่ม 1 ค่า เพื่อให้รู้ว่าช่วงที่ขาดซึ่งเริ่มก่อน from เริ่มเมื่อไร
-// from = null → ดึงทั้งหมด
+// เวลาของ Observation ตั้งแต่ from (null = ทั้งหมด) ใช้หาช่วงที่ขาด — ตัวแปรตัวแทน 1 ตัวต่ออุปกรณ์
+// ดึงค่าก่อน from เพิ่ม 1 ค่า เพื่อรู้จุดเริ่มของช่วงที่ขาดซึ่งเริ่มก่อน from
 import { useState, useEffect } from "react";
 import { frostFetch, frostFetchAll } from "../api/frostClient";
 import { sensorNameOf, latestTimeOf, phenomenonEnd } from "../utils/alertStatus";
 
-// phenomenonTime อาจเป็น interval "start/end" — ใช้เวลาสิ้นสุด (ตัวเดียวกับหน้าสถานะปัจจุบัน)
 function toMs(phenomenonTime) {
   return new Date(phenomenonEnd(phenomenonTime)).getTime();
 }
 
-// ข้ามตัวแปรที่ไม่เคยมีข้อมูล (เหมือน buildStationStatus) — ไม่ต้องยิง request เปล่า
+// ข้ามตัวแปรที่ไม่เคยมีข้อมูล
 function pickRepresentatives(thing) {
   const map = new Map();
   (thing?.Datastreams || []).filter(latestTimeOf).forEach((ds) => {
     const key = sensorNameOf(ds);
     const current = map.get(key);
-    // เลือกตัวที่มีข้อมูลล่าสุดใหม่สุดของอุปกรณ์ (ISO UTC เทียบแบบ string ได้)
+    // ตัวที่ข้อมูลใหม่สุดของอุปกรณ์
     if (!current || (latestTimeOf(ds) || "") > (latestTimeOf(current) || "")) {
       map.set(key, ds);
     }
@@ -53,8 +49,7 @@ export function useOutageHistory(thing, from) {
        fetch lifecycle เดียวกับ useObservationsRange */
     const reps = pickRepresentatives(thing);
     if (!reps.length) {
-      // ต้องรีเซ็ต fetching/error ด้วย — ถ้าสลับมาจากสถานีที่กำลังโหลด request เดิมถูก
-      // ยกเลิก (active = false) จึงไม่มีใครปิด fetching ให้ skeleton ค้างตลอด
+      // รีเซ็ตด้วย ไม่งั้น skeleton ค้างเมื่อสลับมาจากสถานีที่กำลังโหลด
       setSensors([]);
       setFetching(false);
       setError(null);

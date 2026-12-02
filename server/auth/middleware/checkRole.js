@@ -1,9 +1,4 @@
-// server/auth/middleware/checkRole.js
-// ใช้งานร่วมกับ verifyToken เสมอ (ต้อง run หลัง verifyToken เพื่อให้มี req.user)
-//
-// ตัวอย่าง:
-//   router.delete('/users/:id', verifyToken, checkRole('admin'), userController.deleteUser);
-
+// ใช้หลัง verifyToken เสมอ: checkRole('admin')
 export default function checkRole(...allowedRoles) {
   return (req, res, next) => {
     if (!req.user) {

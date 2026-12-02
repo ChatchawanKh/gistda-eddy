@@ -1,6 +1,4 @@
-// src/pages/Auth/Register.jsx
-// หน้าลงทะเบียนสมัครสมาชิกเอง — บัญชีที่สมัครผ่านหน้านี้จะ "รอการอนุมัติ" จาก admin ก่อนเสมอ
-// (ยังเข้าสู่ระบบไม่ได้จนกว่า admin จะกดอนุมัติที่หน้า "จัดการผู้ใช้งาน")
+// สมัครสมาชิก — ต้องรอ admin อนุมัติก่อนเข้าสู่ระบบได้
 import { useMemo, useState } from "react";
 import { Link as RouterLink, useNavigate } from "react-router-dom";
 import Box from "@mui/material/Box";
@@ -23,8 +21,7 @@ import axiosClient from "../../api/axiosClient";
 import AuthLayout from "./AuthLayout";
 import { validatePassword } from "../../../server/auth/utils/validatePassword";
 
-// รายการเงื่อนไขที่โชว์เป็น checklist ให้ผู้ใช้เห็นสถานะสด ๆ ระหว่างพิมพ์
-// (แยกจาก validatePassword ที่ใช้เช็คตอน submit เพื่อคุม copy ของแต่ละบรรทัดในรายการนี้เอง)
+// checklist ระหว่างพิมพ์ (ข้อความแยกจาก validatePassword ที่ตรวจตอน submit)
 const PASSWORD_RULES = [
   {
     key: "length",
@@ -98,6 +95,9 @@ export default function Register() {
     [password, email],
   );
   const isPasswordValid = password.length > 0 && passwordErrors.length === 0;
+  // กฎที่ checklist ไม่ได้แสดง (ช่องว่าง, ตัวซ้ำ, คำง่าย, ชื่ออีเมล)
+  const extraPasswordError =
+    PASSWORD_RULES.every((rule) => rule.test(password)) ? passwordErrors[0] : null;
   const passwordsMatch =
     confirmPassword.length > 0 && password === confirmPassword;
 
@@ -204,6 +204,11 @@ export default function Register() {
               />
               <Box sx={{ mt: 1 }}>
                 <PasswordChecklist password={password} />
+                {extraPasswordError && (
+                  <Typography variant="caption" color="error" sx={{ display: "block", mt: 0.5, pl: 0.5 }}>
+                    {extraPasswordError}
+                  </Typography>
+                )}
               </Box>
             </Box>
 

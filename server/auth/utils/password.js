@@ -1,31 +1,21 @@
 import bcrypt from "bcrypt";
 import { fileURLToPath } from "url";
 
-// policy validator เดียวกับที่ frontend ใช้ — เก็บ implementation ไว้ที่เดียว
+// policy เดียวกับ frontend
 import { validatePassword } from "./validatePassword.js";
 export { validatePassword };
 
 const SALT_ROUNDS = 12;
 
-/**
- * Generate bcrypt hash
- */
 export async function hashPassword(plainPassword) {
   return bcrypt.hash(plainPassword, SALT_ROUNDS);
 }
 
-/**
- * Compare password
- */
 export async function comparePassword(plainPassword, passwordHash) {
   return bcrypt.compare(plainPassword, passwordHash);
 }
 
-// ------------------------------------------------------------------
-// Manual hash generator
-// Usage:
-// node server/auth/utils/password.js "Admin@123456"
-// ------------------------------------------------------------------
+// CLI: node server/auth/utils/password.js "<password>" -> พิมพ์ bcrypt hash
 const isDirectRun = process.argv[1] === fileURLToPath(import.meta.url);
 
 if (isDirectRun) {

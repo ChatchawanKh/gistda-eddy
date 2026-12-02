@@ -1,5 +1,4 @@
-// ช่องพิมพ์วันที่แบบ วว/ดด/ปปปป (ปี พ.ศ.) — พิมพ์แค่ตัวเลขแล้ว "/" จะเติมให้เอง
-// value/onChange เป็น Date (เที่ยงคืน UTC) หรือ null ถ้ายังพิมพ์ไม่ครบ/ไม่ถูกต้อง
+// ช่องวันที่ วว/ดด/ปปปป (พ.ศ.) เติม "/" ให้เอง — value เป็น Date (UTC) หรือ null
 import { useState } from "react";
 import TextField from "@mui/material/TextField";
 
@@ -24,8 +23,7 @@ export default function ThaiDateInput({
   const [text, setText] = useState(() => formatThaiDate(value));
   const [touched, setTouched] = useState(false);
 
-  // value เปลี่ยนจากภายนอก (คลิกปฏิทิน/preset) → เขียนข้อความใหม่ แต่ถ้า value
-  // มาจากข้อความที่กำลังพิมพ์อยู่เอง (รวมถึง null ตอนยังพิมพ์ไม่ครบ) ไม่ต้องทับ
+  // value เปลี่ยนจากภายนอกเท่านั้นจึงเขียนข้อความใหม่ (ไม่ทับที่กำลังพิมพ์)
   const [syncedTime, setSyncedTime] = useState(timeOf(value));
   if (timeOf(value) !== syncedTime) {
     setSyncedTime(timeOf(value));

@@ -1,5 +1,4 @@
-// src/pages/Auth/ResetPassword.jsx
-// เข้าถึงหน้านี้ผ่านลิงก์จากอีเมล เช่น /reset-password?token=xxxxxxxx
+// เปิดจากลิงก์ในอีเมล /reset-password?token=...
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams, Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
@@ -17,9 +16,7 @@ import axiosClient from '../../api/axiosClient';
 import AuthLayout from './AuthLayout';
 import { validatePassword } from '../../../server/auth/utils/validatePassword';
 
-// เงื่อนไขรหัสผ่านที่โชว์เป็น checklist สด ๆ ระหว่างพิมพ์
-// หมายเหตุ: หน้านี้ไม่รู้ email เจ้าของ token (server เป็นคนรู้และเช็คให้อีกชั้นตอน submit)
-// checklist ฝั่งนี้จึงไม่รวมกฎ "ห้ามพ้องกับอีเมล" — ถ้า server เจอ error ข้อนี้จะโชว์ผ่าน Alert แทน
+// checklist ระหว่างพิมพ์ — server ตรวจซ้ำตอน submit
 const PASSWORD_RULES = [
   { key: 'length', label: 'มากกว่า 10 ตัวอักษร', test: (v) => v.length >= 10 && v.length <= 15 },
   { key: 'upper', label: 'มีตัวพิมพ์ใหญ่ (A-Z)', test: (v) => /[A-Z]/.test(v) },
@@ -71,9 +68,11 @@ export default function ResetPassword() {
   const [submitting, setSubmitting] = useState(false);
   const navigate = useNavigate();
 
-  // เช็คเฉพาะกฎที่ client รู้ได้ครบ (ไม่รวมกฎผูกกับอีเมล เพราะหน้านี้ไม่มี email ในมือ)
   const passwordErrors = useMemo(() => validatePassword(newPassword), [newPassword]);
   const isPasswordValid = newPassword.length > 0 && passwordErrors.length === 0;
+  // กฎที่ checklist ไม่ได้แสดง (ช่องว่าง, ตัวซ้ำ, คำง่าย, ชื่ออีเมล)
+  const extraPasswordError =
+    PASSWORD_RULES.every((rule) => rule.test(newPassword)) ? passwordErrors[0] : null;
   const passwordsMatch = confirmPassword.length > 0 && newPassword === confirmPassword;
 
   async function handleSubmit(e) {
@@ -132,6 +131,11 @@ export default function ResetPassword() {
               />
               <Box sx={{ mt: 1 }}>
                 <PasswordChecklist password={newPassword} />
+                {extraPasswordError && (
+                  <Typography variant="caption" color="error" sx={{ display: "block", mt: 0.5, pl: 0.5 }}>
+                    {extraPasswordError}
+                  </Typography>
+                )}
               </Box>
             </Box>
 

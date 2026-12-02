@@ -11,8 +11,7 @@ Dockerfile
 .dockerignore
 cloudbuild.yaml
 
-# .env ของเครื่อง dev มีค่าลับ (และ VITE_API_URL ของ localhost) -> ห้ามเข้า image
-# เหลือแค่ .env.production ที่ Cloud Build ขั้น Env สร้าง (มีแต่ URL สาธารณะ)
+# .env ของ dev ห้ามเข้า image — ใช้แค่ .env.production จากขั้น Env
 .env
 .env.*
 !.env.production
@@ -20,5 +19,4 @@ server/auth/.env
 server/auth/.env.*
 !server/auth/.env.example
 
-# ข้อมูลขอบเขตการปกครองของเครื่อง dev — runtime สร้างเองใน /tmp
 .cache

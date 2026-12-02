@@ -1,8 +1,6 @@
 # Production — GISTDA Eddy
 
-สถานะระบบที่รันจริง, การตั้งค่า และวิธีดูแล (วิธีตั้งระบบใหม่ / CI/CD ดู [`deploy.md`](deploy.md))
-
-> ห้ามใส่ค่าลับ (รหัสผ่าน, JWT secret) ลงในไฟล์นี้หรือไฟล์ใดที่ commit ขึ้น Git — ค่าลับอยู่ใน Secret Manager เท่านั้น
+ระบบที่รันจริงและวิธีดูแล (CI/CD และการตั้งค่าครั้งแรกดู [`deploy.md`](deploy.md)) — ห้ามใส่ค่าลับในไฟล์ที่ commit
 
 ## ภาพรวม
 
@@ -26,7 +24,7 @@ Browser ──HTTPS──► Cloud Run gistda-eddy (asia-southeast1)
 Browser ──HTTPS──► Cloud Run frost-server (asia-southeast1) — ข้อมูลสถานี/observation (VITE_FROST_URL)
 ```
 
-หน้าเว็บกับ API อยู่ origin เดียวกัน -> refresh token cookie (`HttpOnly; Secure; SameSite=Strict`) ใช้ได้โดยไม่ต้องตั้ง CORS ข้ามโดเมน
+หน้าเว็บกับ API อยู่ origin เดียวกัน refresh cookie (`SameSite=Strict`) จึงใช้ได้
 
 ## ทรัพยากร
 
@@ -52,7 +50,7 @@ Browser ──HTTPS──► Cloud Run frost-server (asia-southeast1) — ข้
 | `DB_HOST` | `/cloudsql/sensorthing-by-pattrawuth:asia-southeast3:sensor-thing-db` | unix socket |
 | `DB_USER` / `DB_NAME` / `DB_SCHEMA` | `postgres` / `sensorthings_db` / `eddy` | |
 | `JWT_ACCESS_SECRET` / `JWT_REFRESH_SECRET` / `DB_PASSWORD` | Secret Manager | |
-| อื่น ๆ (`DB_SSL`, `DB_PORT`, อายุ JWT/cookie, `ENFORCE_EMAIL_DOMAIN`) | ค่า default ในโค้ด | ดู `server/auth/.env.example` — ตั้งเพิ่มใน `cloudbuild.yaml` เมื่อต้องการค่าอื่น |
+| อื่น ๆ (`DB_SSL`, `DB_PORT`, `JWT_ACCESS_EXPIRES_IN`, `ENFORCE_EMAIL_DOMAIN`) | ค่า default ในโค้ด | ดู `server/auth/.env.example` — ตั้งเพิ่มใน `cloudbuild.yaml` เมื่อต้องการค่าอื่น |
 | `STATIC_DIR` / `BOUNDARY_CACHE_DIR` | ตั้งใน `Dockerfile` | `PORT` Cloud Run ส่งให้เอง |
 | `VITE_API_URL` / `VITE_FROST_URL` | `/api` / URL ของ FROST | `cloudbuild.yaml` ขั้น Env -> `.env.production` — ฝังลง bundle ตอน build |
 | `SMTP_*` | ยังไม่ได้ตั้ง | ลิงก์ reset password จะไปอยู่ใน Logs แทนการส่งอีเมล |
@@ -81,12 +79,13 @@ Cloud Build > Triggers > `gistda-eddy-main` > **Run** (branch `main`) — secret
 ใส่รหัสผิดเกิน 5 ครั้ง/15 นาทีต่ออีเมล หรือ 20 ครั้ง/15 นาทีต่อ IP -> รอ 15 นาที
 (ตัวนับอยู่ใน memory ของ instance — instance ใหม่/deploy ใหม่ล้างตัวนับ)
 
-### รัน migration / SQL
-pgAdmin ต่อ `34.15.167.211` (IP เครื่องต้องอยู่ใน Cloud SQL > Connections > Authorized networks, SSL required)
+### รัน migration / SQL (pipeline ไม่รันให้)
+รัน `npm run db:proxy` แล้วให้ pgAdmin ต่อ `127.0.0.1:5433` (Cloud SQL Auth Proxy — ไม่ต้องเพิ่ม IP ใน Authorized networks)
+หรือต่อตรง `34.15.167.211` (IP เครื่องต้องอยู่ใน Cloud SQL > Connections > Authorized networks, SSL required)
 ใส่ `SET search_path = eddy;` ก่อนทุกคำสั่ง — ห้ามสร้าง/แก้ตารางใน `public` (ของ FROST)
 
 ### Backup เฉพาะข้อมูลของเว็บนี้
-`pg_dump -h 34.15.167.211 -U postgres -d sensorthings_db -n eddy -Fc -f eddy.dump`
+`pg_dump -h 127.0.0.1 -p 5433 -U postgres -d sensorthings_db -n eddy -Fc -f eddy.dump` (ขณะ `npm run db:proxy` เปิดอยู่)
 (backup ทั้ง instance ทำอัตโนมัติทุกวันอยู่แล้ว — restore ทั้ง instance จะกระทบ FROST ด้วย)
 
 ### ดู log / error
@@ -101,14 +100,15 @@ Cloud Run > `gistda-eddy` > Logs — env ไม่ครบจะเห็น `[
 
 ## ข้อจำกัด
 
-- **ขอบเขตการปกครองบนแผนที่**: instance ใหม่ต้องดึงข้อมูล GISTDA (~150 MB) แล้วสร้างเส้นก่อนตอบ tile แรก (~10–30 วินาที, ~750 MB) จึงต้องใช้ 2Gi
+- **ขอบเขตการปกครองบนแผนที่**: ข้อมูล GISTDA (~146 MB) ดึงใส่ image ตอน build แล้ว (`scripts/prefetch-boundary.mjs`) แต่ instance ใหม่ยังต้องสร้างเส้นก่อนตอบ tile แรก (~8–15 วินาที, ~750 MB) จึงต้องใช้ 2Gi — แผนที่แสดง "กำลังโหลดขอบเขตการปกครอง…" ระหว่างนั้น ลดได้เมื่อ `admin-boundary` สร้าง index ตอน build ได้ · ถ้า GISTDA ล่มตอน build, image จะไม่มีข้อมูลและ runtime ดาวน์โหลดเอง (~30 วินาที)
 - **Rate limit** นับใน memory ต่อ instance -> max 2 instance
 - **Cold start**: ไม่มีคนใช้นาน instance ลงเหลือ 0 — request แรกช้ากว่าปกติ
 - **Cloud Run (สิงคโปร์) ↔ Cloud SQL (กรุงเทพฯ)** ข้ามประเทศทุก query — ย้าย Cloud Run ไป asia-southeast3 ได้ถ้าต้องการ latency ต่ำลง
+- **`admin-boundary` ติดตั้งจาก GitHub** — lockfile เขียน `git+ssh://` แต่ npm โหลด repo public เป็น tarball ผ่าน HTTPS จึงไม่ต้องมี git/SSH key ตอน build
 
 ## สิ่งที่ยังค้าง / ควรทำ
 
-- [ ] ตั้ง SMTP เพื่อส่งอีเมล reset password จริง
+- [ ] ตั้ง SMTP เพื่อส่งอีเมล reset password จริง (`SMTP_*` ใน `--set-env-vars` และ `SMTP_PASS` ใน `--set-secrets` ของ `cloudbuild.yaml`)
 - [ ] เปลี่ยนรหัสผ่านบัญชี `superadmin@example.com` (รหัสเคยถูกส่งในแชต) และล้างข้อมูล mockup ก่อนเปิดให้ผู้ใช้จริง
 - [ ] รหัสผ่าน `postgres` สั้น (9 ตัวอักษร) — เปลี่ยนเป็นค่ายาว; พิจารณาแยก DB user ของเว็บนี้ออกจาก FROST
 - [ ] ตั้ง Budget alert (Billing > Budgets & alerts)

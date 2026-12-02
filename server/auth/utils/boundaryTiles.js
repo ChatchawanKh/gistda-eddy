@@ -1,28 +1,17 @@
-// server/auth/utils/boundaryTiles.js
-// vector tile ขอบเขตการปกครอง (จังหวัด/อำเภอ/ตำบล) จากข้อมูล GISTDA ผ่าน admin-boundary
-// (https://github.com/ChatchawanKh/boundary-service) — ใช้ร่วมกันระหว่าง
-//   - vite.config.js : ตอน dev (หน้าเว็บกับ tile อยู่ origin เดียวกันที่ Vite)
-//   - app.js         : Express (dev ที่ port 5000 และ Cloud Run)
-// path ต้องตรงกับ src/pages/Dashboard/utils/boundaryStore.js ฝั่งหน้าเว็บ
+// vector tile ขอบเขตการปกครอง (admin-boundary) — ใช้ทั้ง vite.config.js และ app.js
+// path ต้องตรงกับ src/pages/Dashboard/utils/boundaryStore.js
 import { tileMiddleware } from 'admin-boundary/server';
 
-export const BOUNDARY_TILES_PATH = '/api/boundary-tiles';
-export const BOUNDARY_FONTS_PATH = '/api/boundary-fonts';
+const BOUNDARY_TILES_PATH = '/api/boundary-tiles';
+const BOUNDARY_FONTS_PATH = '/api/boundary-fonts';
 
-// cache ข้อมูลที่ดึงจาก GISTDA (~150 MB, อายุ 30 วัน)
-// Cloud Run: Dockerfile ตั้ง BOUNDARY_CACHE_DIR=/tmp/admin-boundary (ดิสก์ใน memory, หายเมื่อ instance ถูกทิ้ง
-// -> instance ใหม่ต้องดึงใหม่ ~10–30 วินาที)
-function resolveCacheDir() {
-  return process.env.BOUNDARY_CACHE_DIR || '.cache/admin-boundary';
-}
-
-// preload=false: ยังไม่ดึงข้อมูลจนกว่าจะมีคนขอ tile ครั้งแรก
-// (สร้างเส้นใช้หน่วยความจำ ~750 MB — ไม่ให้ทุก cold start ของ auth API ต้องแบกไปด้วย)
+// preload=false: โหลดข้อมูล (~750 MB RAM) ตอนมีคนขอ tile ครั้งแรก ไม่ใช่ทุก cold start
 export function createBoundaryMiddleware({ preload = false } = {}) {
   return tileMiddleware({
     path: BOUNDARY_TILES_PATH,
     fontsPath: BOUNDARY_FONTS_PATH,
-    boundary: { cacheDir: resolveCacheDir() },
+    // cache ~146 MB; Cloud Run ใช้ข้อมูลที่ดึงใส่ image ตอน build (Dockerfile)
+    boundary: { cacheDir: process.env.BOUNDARY_CACHE_DIR || '.cache/admin-boundary' },
     preload,
   });
 }

@@ -1,5 +1,4 @@
-// กราฟหนึ่งตัวแปร (กราฟหลักหรือ small multiple) ใน Insight Dashboard
-// รับ from/to จาก DateRangePickerModern กลางของหน้า ไม่มีตัวเลือกช่วงเวลาของตัวเอง
+// กราฟหนึ่งตัวแปร (กราฟหลักหรือ small multiple) ตาม from/to ของทั้งหน้า
 import { useRef } from "react";
 import { useTheme } from "@mui/material/styles";
 import Box from "@mui/material/Box";
@@ -9,9 +8,8 @@ import Alert from "@mui/material/Alert";
 import IconButton from "@mui/material/IconButton";
 import Tooltip from "@mui/material/Tooltip";
 import SwapHorizRoundedIcon from "@mui/icons-material/SwapHorizRounded";
-import * as HighchartsReactModule from "highcharts-react-official";
 
-import Highcharts, { EXPORTING_DEFAULTS } from "../utils/highchartsSetup";
+import Highcharts, { EXPORTING_DEFAULTS, HighchartsReact } from "../utils/highchartsSetup";
 import { useObservationsRange } from "../hooks/useObservationsRange";
 import ChartCardMenu from "./ChartCardMenu";
 import {
@@ -27,14 +25,7 @@ import {
   TEMP_UNITS,
 } from "../utils/units";
 
-const HighchartsReact =
-  HighchartsReactModule.default?.default ||
-  HighchartsReactModule.default ||
-  HighchartsReactModule;
-
-// onSelect (ถ้าส่งมา) = คลิกการ์ดเพื่อสลับให้ตัวแปรนี้เป็นตัวแปรหลัก ใช้กับ small multiples
-// tempUnit / onToggleTempUnit = หน่วยอุณหภูมิที่แสดง (ใช้ร่วมกันทั้งหน้า) — ปุ่ม ⇄
-// แสดงเฉพาะตัวแปรที่หน่วยต้นทางเป็น Kelvin
+// onSelect = คลิกให้เป็นตัวแปรหลัก; ปุ่ม ⇄ หน่วยแสดงเฉพาะตัวแปรหน่วย K
 export default function InsightRangedChart({
   datastream,
   from,
@@ -64,8 +55,7 @@ export default function InsightRangedChart({
   const seriesColor = color || primary.main;
   const chartRef = useRef(null);
 
-  // ค่าล่าสุดของตัวแปร (ไม่ขึ้นกับช่วงเวลาที่เลือก) — มาจาก $expand Observations
-  // $top=1 ของ useThings
+  // ค่าล่าสุด (ไม่ขึ้นกับช่วงที่เลือก) จาก useThings
   const latestObs = datastream?.Observations?.[0];
   const isClickable =
     typeof onSelect === "function" && hasObservationData(datastream);
@@ -281,11 +271,8 @@ export default function InsightRangedChart({
             ไม่มีข้อมูลในช่วงเวลาที่เลือก
           </Typography>
         ) : (
-          // key บังคับ unmount/mount กราฟใหม่ทุกครั้งที่ query เปลี่ยน — chart.update()
-          // ของ highcharts-react-official บางครั้งไม่ repaint เมื่อ React batch
-          // การเปลี่ยน loading กับผลลัพธ์เป็น commit เดียว (เหมือน WindRoseChart)
-          // หยุด click จากพื้นที่กราฟ — ไม่งั้นการลากเมาส์ซูม (zooming ใน
-          // highchartsSetup.js) หรือกดปุ่ม "รีเซ็ตการซูม" จะไปสั่งเลือกการ์ดด้วย
+          // key บังคับ remount เมื่อ query เปลี่ยน (chart.update() บางครั้งไม่ repaint)
+          // กันการลากซูม/รีเซ็ตซูมไปเลือกการ์ด
           <Box
             key={`${datastream?.["@iot.id"]}-${from}-${to}-${unit}`}
             onClick={(e) => e.stopPropagation()}

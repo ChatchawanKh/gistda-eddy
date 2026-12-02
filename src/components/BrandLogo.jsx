@@ -1,9 +1,8 @@
-// โลโก้ GISTDA + ชื่อระบบ — ใช้ร่วมกันที่หน้า Auth (AuthLayout) และหน้า 404 (NotFound)
-// วางไว้ด้านบนของหน้า นอกการ์ด
+// โลโก้ GISTDA + ชื่อระบบ (หน้า Auth และ 404)
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
-// ตัดขอบโปร่งใสจาก gistda-logo.png และย่อเหลือสูง 144px (แสดงจริง 24px — คมบนจอความละเอียดสูง)
+// สูง 144px แสดงจริง 24px ให้คมบนจอความละเอียดสูง
 import gistdaLogo from "../assets/img/logo/gistda-logo-trimmed.png";
 
 export default function BrandLogo({ sx }) {

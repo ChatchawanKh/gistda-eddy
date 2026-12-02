@@ -1,6 +1,4 @@
-// เนื้อหา popup ของหมุดสถานีบนแผนที่ (react-leaflet render ผ่าน portal จึงใช้ theme ของ MUI ได้)
-// ข้อมูลมาจาก FROST ทั้งหมด: Thing (ชื่อ/properties), Location.name, Datastreams และ Observation ล่าสุด
-// แสดงเฉพาะ field ที่มีค่า — กรอบ popup ของ Leaflet ปรับไว้ที่ utils/stationPopupStyles.js
+// เนื้อหา popup ของหมุดสถานี (แสดงเฉพาะ field ที่มีค่า) — กรอบอยู่ใน utils/stationPopupStyles.js
 import { alpha, useTheme } from "@mui/material/styles";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
@@ -15,8 +13,7 @@ import CheckRoundedIcon from "@mui/icons-material/CheckRounded";
 
 import { timeAgoLabel } from "../utils/formatters";
 
-// ความสูง popup = พอดีเนื้อหา (max-content) แต่ไม่เกิน 265px
-// — กล่องเนื้อหาสูงสุด 263 + เส้นขอบบน/ล่างของ .leaflet-popup-content-wrapper อย่างละ 1
+// สูงไม่เกิน 265px = เนื้อหา 263 + ขอบ 2
 const POPUP_MAX_HEIGHT = 265;
 const CONTENT_MAX_HEIGHT = POPUP_MAX_HEIGHT - 2;
 
@@ -80,9 +77,7 @@ function InfoRow({ icon: Icon, label, value }) {
   );
 }
 
-// status = { color, label } — สีเดียวกับหมุด (เขียว/แดง/เทา)
-// onConfirm = กดยืนยันเพื่อเปลี่ยนตัวกรองไปสถานีนี้ (คลิกหมุดเฉย ๆ แค่เปิด popup)
-// isActive = สถานีนี้แสดงผลอยู่แล้ว — ปุ่มเปลี่ยนเป็นสถานะ "กำลังแสดง" กดไม่ได้
+// onConfirm = เปลี่ยนตัวกรองไปสถานีนี้; isActive = แสดงอยู่แล้ว (ปุ่มกดไม่ได้)
 export default function StationPopup({
   thing,
   position,

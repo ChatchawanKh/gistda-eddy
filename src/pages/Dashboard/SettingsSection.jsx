@@ -202,6 +202,9 @@ export default function SettingsSection() {
     [newPassword, user?.email],
   );
 
+  // กฎที่ checklist ไม่ได้แสดง (ช่องว่าง, ตัวซ้ำ, คำง่าย, ชื่ออีเมล)
+  const extraPasswordError =
+    PASSWORD_RULES.every((rule) => rule.test(newPassword)) ? newPasswordErrors[0] : null;
   const isNewPasswordValid =
     newPassword.length > 0 && newPasswordErrors.length === 0;
   const passwordsMatch =
@@ -461,6 +464,11 @@ export default function SettingsSection() {
                 />
                 <Box sx={{ mt: 1 }}>
                   <PasswordChecklist password={newPassword} />
+                  {extraPasswordError && (
+                    <Typography variant="caption" color="error" sx={{ display: "block", mt: 0.5, pl: 0.5 }}>
+                      {extraPasswordError}
+                    </Typography>
+                  )}
                 </Box>
               </Box>
 

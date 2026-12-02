@@ -15,8 +15,21 @@
 ```bash
 npm install
 cp server/auth/.env.example server/auth/.env   # ตั้งค่า DB / JWT secret
-npm run dev:all                                # Vite :5173 + API :5000
+npm run dev:all                                # Cloud SQL proxy :5433 + Vite :5173 + API :5000
 ```
+
+### ต่อ Cloud SQL ผ่าน Auth Proxy (ครั้งแรก)
+
+`dev:all` เปิด [Cloud SQL Auth Proxy](https://cloud.google.com/sql/docs/postgres/sql-proxy) ที่ `127.0.0.1:5433` ให้ — ยืนยันตัวตนด้วยบัญชี Google แทนการเปิด IP ใน Authorized networks (IP บ้านเปลี่ยนก็ยังต่อได้)
+
+```bash
+gcloud components install cloud-sql-proxy   # ติดตั้ง proxy (ครั้งเดียว)
+gcloud auth login                           # ถ้ายังไม่ได้ login gcloud
+```
+
+- บัญชีต้องมี role **Cloud SQL Client** ใน project `sensorthing-by-pattrawuth`
+- `server/auth/.env`: `DB_HOST=127.0.0.1`, `DB_PORT=5433`, `DB_SSL=false`
+- pgAdmin / `psql` ต่อ `127.0.0.1:5433` ได้เหมือนกันขณะ proxy เปิดอยู่ (หรือรัน `npm run db:proxy` อย่างเดียว)
 
 ไฟล์ `.env` ที่ root ใช้กับ Vite: `VITE_API_URL=http://localhost:5000/api`, `VITE_FROST_URL=<URL ของ FROST-Server>`
 

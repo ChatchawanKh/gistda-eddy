@@ -10,14 +10,11 @@ const BLACKLIST = [
   'abcdef',
 ];
 
-// escape อักขระพิเศษของคำใน BLACKLIST ก่อนเอาไปสร้าง RegExp (กันกรณีในอนาคตมีคำที่มีอักขระพิเศษ)
 function escapeRegExp(str) {
   return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-// เช็คว่า password มีคำใน BLACKLIST ปรากฏแบบ "เป็นคำ" (มี word boundary คั่นทั้งสองฝั่ง)
-// ไม่ใช่แค่เป็น substring ที่แฝงอยู่ในคำอื่น เช่น "superadmin123" ต้องไม่โดนบล็อกเพราะมีคำว่า "admin" ซ้อนอยู่
-// แต่ "admin123" หรือ "my-admin-pass" ยังต้องโดนบล็อกเหมือนเดิม
+// จับเป็นคำ (word boundary): "my-admin-pass" โดน แต่ "superadmin" ไม่โดน
 function containsBlacklistedWord(password) {
   return BLACKLIST.some((word) => {
     const pattern = new RegExp(`\\b${escapeRegExp(word)}\\b`, 'i');
@@ -25,12 +22,15 @@ function containsBlacklistedWord(password) {
   });
 }
 
-/**
- * @param {string} password
- * @param {string} email - สงวนไว้สำหรับกฎ "รหัสผ่านห้ามพ้องอีเมล" (callers ส่งค่ามาแล้ว)
- * @returns {string[]} errors
- */
-// eslint-disable-next-line no-unused-vars
+// ส่วนหน้า @ ของอีเมล และคำย่อยที่ยาว ≥ 4 ตัว (somchai.k -> somchai.k, somchai)
+function emailParts(email) {
+  const local = String(email || '').split('@')[0].toLowerCase();
+  if (local.length < 3) return [];
+  const words = local.split(/[._+-]+/).filter((w) => w.length >= 4);
+  return [...new Set([local, ...words])];
+}
+
+// คืน array ข้อผิดพลาด — ส่ง email มาด้วยเพื่อตรวจกฎ "ห้ามมีชื่ออีเมลในรหัสผ่าน"
 export function validatePassword(password, email = '') {
   const errors = [];
 
@@ -64,12 +64,10 @@ export function validatePassword(password, email = '') {
   if (containsBlacklistedWord(password)) {
     errors.push('รหัสผ่านง่ายเกินไป');
   }
+  const lower = password.toLowerCase();
+  if (emailParts(email).some((part) => lower.includes(part))) {
+    errors.push('ห้ามมีชื่ออีเมลอยู่ในรหัสผ่าน');
+  }
 
   return errors;
 }
-
-/**
- * ใช้เป็น helperText สั้น ๆ ใต้ช่อง password (ก่อนเริ่มพิมพ์ / ยังผ่านไม่ครบ)
- */
-export const PASSWORD_HELPER_TEXT =
-  'มากกว่า 10 ตัวอักษร มีทั้งพิมพ์ใหญ่ พิมพ์เล็ก ตัวเลข และอักขระพิเศษ';

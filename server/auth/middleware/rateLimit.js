@@ -1,8 +1,4 @@
-// server/auth/middleware/rateLimit.js
-// จำกัดจำนวนครั้งที่เรียก endpoint สาธารณะ (ไม่ต้อง login) เพื่อกัน brute-force รหัสผ่าน
-// และกันการใช้ระบบยิงอีเมล reset / สมัครสมาชิกรัว ๆ
-//
-// หมายเหตุ: ใช้ memory store (นับแยกต่อ process) — ถ้ารันหลาย instance ให้เปลี่ยนเป็น Redis store
+// rate limit endpoint สาธารณะ — memory store นับแยกต่อ instance
 import { rateLimit, ipKeyGenerator } from 'express-rate-limit';
 
 const FIFTEEN_MINUTES = 15 * 60 * 1000;
@@ -26,8 +22,7 @@ export const loginIpLimiter = limiter({
   message: 'มีการพยายามเข้าสู่ระบบมากเกินไป กรุณารอ 15 นาทีแล้วลองใหม่',
 });
 
-// ต่ออีเมล: กันการเดารหัสผ่านของบัญชีเดียวจากหลาย IP
-// นับเฉพาะครั้งที่ล้มเหลว (login สำเร็จไม่ถูกนับ) -> ผู้ใช้จริงที่พิมพ์ถูกไม่โดนล็อก
+// ต่ออีเมล: นับเฉพาะครั้งที่ล้มเหลว
 export const loginAccountLimiter = limiter({
   windowMs: FIFTEEN_MINUTES,
   limit: 5,
@@ -57,7 +52,7 @@ export const registerLimiter = limiter({
   message: 'มีการสมัครสมาชิกจากเครื่องนี้มากเกินไป กรุณารอสักครู่แล้วลองใหม่',
 });
 
-// ยืนยันรหัสผ่านปัจจุบันตอนเปลี่ยนรหัส (ต้อง login แล้ว แต่ยังเป็นช่องทางเดารหัสได้ถ้า token หลุด)
+// กันเดารหัสปัจจุบันถ้า token หลุด
 export const changePasswordLimiter = limiter({
   windowMs: FIFTEEN_MINUTES,
   limit: 10,

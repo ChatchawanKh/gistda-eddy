@@ -3,16 +3,10 @@ import { useMemo, useRef } from "react";
 import { useTheme } from "@mui/material/styles";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
-import * as HighchartsReactModule from "highcharts-react-official";
 
-import Highcharts, { EXPORTING_DEFAULTS } from "../utils/highchartsSetup";
+import Highcharts, { EXPORTING_DEFAULTS, HighchartsReact } from "../utils/highchartsSetup";
 import { groupHourlyHeatmap } from "../utils/insightSummary";
 import ChartCardMenu from "./ChartCardMenu";
-
-const HighchartsReact =
-  HighchartsReactModule.default?.default ||
-  HighchartsReactModule.default ||
-  HighchartsReactModule;
 
 const WEEKDAY_LABELS_TH = ["อา", "จ", "อ", "พ", "พฤ", "ศ", "ส"];
 
@@ -91,8 +85,7 @@ export default function HeatmapChartCard({
         data: heatmap.data,
       },
     ],
-    // การ์ดแคบ (มือถือ): ย้าย legend ลงใต้กราฟ คืนความกว้างให้ 24 ช่องชั่วโมง
-    // และแสดงป้ายชั่วโมงทุก 3 ชม. ไม่ให้ตัวอักษรเบียดกัน
+    // การ์ดแคบ: legend ไว้ใต้กราฟ ป้ายชั่วโมงทุก 3 ชม.
     responsive: {
       rules: [
         {

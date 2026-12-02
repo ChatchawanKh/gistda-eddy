@@ -1,6 +1,4 @@
-// แผนที่ภาพรวมสถานี (leaflet + react-leaflet)
-// หมุด: เขียว = ปกติ (อัปเดตภายใน 24 ชม.), แดง = มีปัญหา (เกิน 24 ชม. หรือไม่เคยมี Observation)
-// รองรับ zoom/home/สลับ basemap (street/satellite)/ขอบเขตการปกครอง/ขยายความสูง/fullscreen
+// แผนที่สถานี — หมุดเขียว = อัปเดตภายใน 24 ชม., แดง = เกินหรือไม่เคยมีข้อมูล
 import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet";
 import L from "leaflet";
@@ -41,8 +39,7 @@ const MOBILE_BASE_HEIGHT = 280;
 const EXPANDED_HEIGHT = 600;
 const HEIGHT_TRANSITION_MS = 250;
 
-// กรอบพิกัดคร่าว ๆ ของประเทศไทยทั้งประเทศ (SW -> NE) ใช้กับปุ่ม "หน้าแรก"
-// เพื่อซูมออกไปเห็นทั้งประเทศ ไม่ว่าสถานีจะกระจุกตัวอยู่แถวไหนก็ตาม
+// กรอบประเทศไทย (SW -> NE) ของปุ่ม "หน้าแรก"
 const THAILAND_BOUNDS = [
   [5.6, 97.3],
   [20.6, 105.7],
@@ -59,8 +56,7 @@ const BASEMAPS = {
     url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
     attribution:
       "Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerographics, IGN, IGP, UPR-EGP, and the GIS User Community",
-    // เลเยอร์ label (ชื่อเมือง/ถนน) ซ้อนทับภาพถ่ายดาวเทียม เพื่อให้อ่านบริบท
-    // ตำแหน่งได้ง่ายขึ้น เหมือนโหมด Hybrid ของ Google Maps
+    // ป้ายชื่อทับภาพดาวเทียม (แบบ Hybrid)
     labelsUrl:
       "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
   },
@@ -130,10 +126,7 @@ function FitAllStations({ points }) {
   return null;
 }
 
-// เลื่อนแผนที่ไปหาสถานีที่ถูกเลือก (จาก dropdown หรือคลิกการ์ด)
-// รับพิกัดเป็นตัวเลข (ไม่ใช่ array ที่สร้างใหม่ทุก render) — ขยับเฉพาะตอนเปลี่ยนสถานีจริง
-// ไม่ใช่ทุกครั้งที่ component แม่ render ใหม่ (สลับ basemap, เปิดเมนู, ข้อมูลอัปเดต)
-// ไม่ใช้ flyTo เพราะซูมออก-เข้าระหว่างทางทำให้แผนที่ดูสั่น — setView แบบ animate เลื่อน/ซูมเข้าตรง ๆ
+// เลื่อนไปสถานีที่เลือก — รับพิกัดเป็นตัวเลขให้ขยับเฉพาะตอนเปลี่ยนจริง; setView แทน flyTo (ไม่สั่น)
 function FlyToSelected({ lat, lng }) {
   const map = useMap();
   useEffect(() => {
@@ -142,9 +135,7 @@ function FlyToSelected({ lat, lng }) {
   return null;
 }
 
-// เรียก map.invalidateSize() หลัง container เปลี่ยนขนาด (ขยาย/ย่อ/fullscreen)
-// หน่วงเวลาให้พ้นระยะ CSS transition ของความสูงก่อน ไม่งั้นจะวัดขนาดกล่อง
-// ผิดตั้งแต่ตอนที่ยังเปลี่ยนขนาดไม่เสร็จ
+// invalidateSize หลัง transition ของความสูงจบ
 function MapResizeHandler({ resizeKey }) {
   const map = useMap();
   useEffect(() => {
@@ -154,8 +145,7 @@ function MapResizeHandler({ resizeKey }) {
   return null;
 }
 
-// โหมด fillHeight ความสูงแผนที่ตามคอลัมน์ข้าง ๆ ซึ่งเปลี่ยนได้ตลอด (เช่น KPI
-// โหลดเสร็จ) จึงต้องคอยสังเกตขนาดกล่องแล้ว invalidateSize ให้ tile เต็มกรอบ
+// fillHeight: ความสูงเปลี่ยนตามคอลัมน์ข้าง ๆ จึงต้องคอย invalidateSize
 function MapAutoResize() {
   const map = useMap();
   useEffect(() => {
@@ -166,9 +156,7 @@ function MapAutoResize() {
   return null;
 }
 
-// จอสัมผัส: ปิดการลากแผนที่ด้วยนิ้วเดียวไว้ก่อน ไม่ให้แผนที่ดักนิ้วตอนเลื่อนหน้า
-// แตะแผนที่ 1 ครั้งเพื่อเปิดการลาก แตะนอกกรอบแผนที่แล้วล็อกกลับ (pinch zoom ใช้ได้ตลอด)
-// ปิดลากแล้ว Leaflet ถอด class leaflet-touch-drag ออก นิ้วเดียวจึงเลื่อนหน้าได้ตามปกติ
+// จอสัมผัส: ล็อกการลากไว้ไม่ให้ดักการเลื่อนหน้า — แตะแผนที่เพื่อปลด แตะข้างนอกเพื่อล็อก
 function TouchDragGuard({ enabled, onLockChange }) {
   const map = useMap();
   useEffect(() => {
@@ -202,9 +190,7 @@ function TouchDragGuard({ enabled, onLockChange }) {
   return null;
 }
 
-// ส่ง instance ของ Leaflet map ออกมาให้ component แม่ใช้งาน (ปุ่ม zoom/home
-// custom ที่วาดด้วย MUI อยู่นอก <MapContainer> จึงต้องได้ map instance มาจาก
-// ตรงนี้แทนการใช้ useMap() ตรง ๆ)
+// ส่ง map instance ให้ปุ่ม MUI ที่อยู่นอก <MapContainer>
 function MapInstanceSetter({ onReady }) {
   const map = useMap();
   useEffect(() => {
@@ -216,15 +202,12 @@ function MapInstanceSetter({ onReady }) {
 export default function StationsMap({
   things,
   selectedStationId,
-  // สถานีในตัวกรองจริง — ปุ่มยืนยันใน popup เป็น "กำลังแสดง" เฉพาะสถานีนี้
-  // (โหมด "ทุกสถานี" หมุดไฮไลต์ตาม selectedStationId แต่ยังกดเลือกสถานีนั้นเป็นตัวกรองได้)
-  // ไม่ส่งมา = ใช้ selectedStationId
+  // สถานีในตัวกรองจริง (ไม่ส่ง = selectedStationId) — "ทุกสถานี" ยังกดเลือกสถานีที่ไฮไลต์ได้
   filterStationId,
   onSelectStation,
   // true = สูงเต็มกล่องแม่ (ขั้นต่ำ BASE_HEIGHT) แทนความสูงคงที่
   fillHeight = false,
-  // ส่ง onToggleExpand มา = ปุ่มขยายเปลี่ยนเป็น "ขยายด้านข้าง" ให้ component แม่
-  // ปรับความกว้างคอลัมน์เอง (expanded เป็น controlled) แทนการเพิ่มความสูง
+  // onToggleExpand = ขยายด้านข้าง (controlled) แทนเพิ่มความสูง
   expanded,
   onToggleExpand,
 }) {
@@ -258,8 +241,7 @@ export default function StationsMap({
   const boundaryButtonRef = useRef(null);
   const wrapperRef = useRef(null);
 
-  // ซิงก์ state กับสถานะ fullscreen จริงของเบราว์เซอร์ เผื่อผู้ใช้กด Esc
-  // ออกจาก fullscreen เองโดยไม่ผ่านปุ่มของเรา
+  // sync เมื่อออก fullscreen ด้วย Esc
   useEffect(() => {
     const handleChange = () => {
       setIsFullscreen(getFullscreenElement() === wrapperRef.current);
@@ -295,8 +277,7 @@ export default function StationsMap({
 
   const handleZoomIn = () => mapInstance?.zoomIn();
   const handleZoomOut = () => mapInstance?.zoomOut();
-  // ปุ่ม "หน้าแรก" — ซูมออกไปดูภาพรวมทั้งประเทศไทย ไม่ผูกกับตำแหน่งสถานี
-  // (ต่างจาก FitAllStations ที่ fit เฉพาะขอบเขตของหมุดสถานีตอนโหลดครั้งแรก)
+  // ปุ่ม "หน้าแรก" ซูมดูทั้งประเทศ
   const handleGoHome = () =>
     mapInstance?.fitBounds(THAILAND_BOUNDS, { padding: [20, 20] });
 
@@ -337,8 +318,7 @@ export default function StationsMap({
       ref={wrapperRef}
       sx={{
         position: isFullscreen ? "fixed" : "relative",
-        // เก็บ z-index ของ Leaflet/ปุ่มบนแผนที่ไว้ข้างใน ไม่ให้ลอยทับแถบตัวกรอง sticky
-        // (fullscreen ใช้ Fullscreen API อยู่ top layer อยู่แล้ว ไม่กระทบ)
+        // กัน z-index ของ Leaflet ลอยทับแถบ sticky
         isolation: "isolate",
         top: isFullscreen ? 0 : "auto",
         left: isFullscreen ? 0 : "auto",
@@ -574,8 +554,7 @@ export default function StationsMap({
         zoomControl={false}
       >
         <TileLayer
-          // key เปลี่ยนตาม basemap เพื่อบังคับ remount TileLayer ตอนสลับ url
-          // (react-leaflet ไม่ได้ diff การเปลี่ยน url prop ให้เสมอไป)
+          // remount เมื่อสลับ basemap (react-leaflet ไม่ diff url เสมอ)
           key={basemap}
           attribution={activeBasemap.attribution}
           url={activeBasemap.url}

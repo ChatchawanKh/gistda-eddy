@@ -1,10 +1,8 @@
-// server/auth/utils/resetToken.js
-// Token สำหรับ "ลืมรหัสผ่าน" — ไม่ใช้ JWT เพราะ token นี้ต้อง revoke/ใช้ครั้งเดียวได้จริง
-// ใช้ random bytes ธรรมดา + เก็บ hash (sha256) ไว้ใน DB เหมือนแพทเทิร์นของ refresh_token
+// token ลืมรหัสผ่าน: random bytes ใช้ครั้งเดียว เก็บเป็น sha256 ใน DB (ไม่ใช้ JWT)
 import crypto from 'crypto';
 
-const RESET_TOKEN_BYTES = 32;          // ความยาว token (256 bit)
-export const RESET_TOKEN_TTL_MINUTES = 30; // อายุ token (นาที)
+const RESET_TOKEN_BYTES = 32;
+export const RESET_TOKEN_TTL_MINUTES = 30;
 
 export function generateResetToken() {
   return crypto.randomBytes(RESET_TOKEN_BYTES).toString('hex');
